@@ -1,11 +1,11 @@
-"""Code se bane sound effects. Kuch download nahi hota, copyright ki chinta nahi.
+"""Sound effects made in code. Nothing is downloaded, so there are no copyright worries.
 
-04_scenes/sfx.json mein list:
+A list in 04_scenes/sfx.json:
   {"sound": "pop", "shot": 2, "sec": 0.4, "db": -14}
-  {"sound": "thump", "word": 7, "db": -12}                      word = script ka kaunsa shabd (1 se)
+  {"sound": "thump", "word": 7, "db": -12}                      word = which word of the script (from 1)
   {"sound": "click", "shot": 1, "sec": 0, "db": -26, "repeat": [8, 0.15]}
   {"sound": "squish", "shot": 3, "sec": 1, "db": -18, "pan": -0.4, "args": {"d": 0.5, "f": 90}}
-db: chhoti (peak) dBFS mein. pan: -1 baayan, 1 daayan. Cut par whoosh apne aap lagta hai.
+db: peak level in dBFS. pan: -1 left, 1 right. Whooshes on cuts are added automatically.
 """
 import numpy as np
 
@@ -18,7 +18,7 @@ def tt(d):
 
 
 def band(d, f0, f1, q=.5):
-    """Shor jiski awriti f0 se f1 jaati hai (hawa, paani)."""
+    """Noise whose frequency moves from f0 to f1 (wind, water)."""
     n, H = int(d * SR), 1024
     out, win, fr = np.zeros(n + 4 * H), np.hanning(2 * H), np.fft.rfftfreq(2 * H, 1 / SR)
     for i in range(0, n + H, H):
@@ -91,7 +91,7 @@ def splash(d=.95):
 
 
 def crinkle(d=.5):
-    """Foil, plastic, barf ka chatakna."""
+    """Foil, plastic, cracking ice."""
     x = np.zeros(int(d * SR))
     for _ in range(int(120 * d)):
         i = rng.integers(0, max(1, len(x) - 900))
@@ -113,7 +113,7 @@ LIB = {f.__name__: f for f in (whoosh, pop, squish, thump, bubble, bubbles, clic
 
 
 def track(events, plan, T, words):
-    """Poora sfx track (n, 2) aur jo galat likha tha uski list."""
+    """The whole effects track (n, 2) and a list of the entries that were wrong."""
     fps, N = T["fps"], T["frames"]
     mix = np.zeros((int(N / fps * SR), 2))
     S = {int(k): (a / fps, b / fps) for k, (a, b) in T["shots"].items()}
@@ -129,7 +129,7 @@ def track(events, plan, T, words):
 
     for p in plan[:-1]:
         c = p.get("cut", "left")
-        if c != "hard":            # whoosh ka shikhar theek cut par
+        if c != "hard":            # the whoosh peaks exactly on the cut
             z = c in ("in", "out")
             put(whoosh(.40, 250 if z else 420, 1700 if z else 3000), S[int(p["id"])][1] - .20, -15)
     bad = []

@@ -1,8 +1,8 @@
 {
-  "title": "Mera reel",
+  "title": "My reel",
   "fps": 30,
-  "voice": "hi-IN-MadhurNeural",
-  "rate": "+20%",
+  "voice": "en-US-AndrewNeural",
+  "rate": "+10%",
   "gap_hook": 0.12,
   "gap_line": 0.28,
   "gap_in": 0.18,

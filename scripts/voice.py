@@ -1,7 +1,7 @@
-"""Script -> awaaz + har shabd ka time. Ya user ki apni recording ko script se milana.
+"""Script -> voice + the time of every word. Or aligns the user's own recording to the script.
 
-02_script/voice.txt   bolne wali script (Hindi ho to Devanagari, taaki uchcharan sahi ho)
-02_script/screen.txt  wahi script screen ke liye (Hinglish roman). Har line mein utne hi shabd.
+02_script/voice.txt   the spoken script, in the language's own script so it is pronounced correctly
+02_script/screen.txt  optional: the same script as shown on screen (for example romanised). Same number of words on every line.
 """
 import asyncio
 import difflib
@@ -21,20 +21,20 @@ norm = lambda s: re.sub(r"[^\w\u0900-\u097F]", "", s.lower())
 def script(P):
     read = lambda f: [l.strip() for l in (P / "02_script" / f).read_text("utf-8-sig").splitlines() if l.strip()]
     if not (P / "02_script/voice.txt").exists():
-        raise SystemExit("02_script/voice.txt nahi mili.")
+        raise SystemExit("02_script/voice.txt was not found.")
     v = read("voice.txt")
     s = read("screen.txt") if (P / "02_script/screen.txt").exists() else v
     if not v:
-        raise SystemExit("02_script/voice.txt khaali hai.")
+        raise SystemExit("02_script/voice.txt is empty.")
     if len(v) != len(s):
-        raise SystemExit(f"voice.txt mein {len(v)} line hain, screen.txt mein {len(s)}. Barabar honi chahiye.")
-    bad = [f"  line {i}: voice {len(a.split())} shabd, screen {len(b.split())}" for i, (a, b) in enumerate(zip(v, s), 1) if len(a.split()) != len(b.split())]
+        raise SystemExit(f"voice.txt has {len(v)} lines, screen.txt has {len(s)}. They must match.")
+    bad = [f"  line {i}: voice {len(a.split())} words, screen {len(b.split())}" for i, (a, b) in enumerate(zip(v, s), 1) if len(a.split()) != len(b.split())]
     if bad:
-        raise SystemExit("Dono script mein shabd barabar nahi, isliye caption ka time galat aayega:\n" + "\n".join(bad))
+        raise SystemExit("The two scripts have different word counts, so caption times would be wrong:\n" + "\n".join(bad))
     return [dict(i=k, word=a, roman=b, line=n) for k, (a, b, n) in enumerate(((a, b, n) for n, (x, y) in enumerate(zip(v, s), 1) for a, b in zip(x.split(), y.split())), 1)], v
 
 
-# ---------------------------------------------------------------- awaaz ke tools
+# ---------------------------------------------------------------- audio tools
 def feats(x):
     x = np.append(x[0], x[1:] - .97 * x[:-1])
     n = 1 + (len(x) - 512) // HOP
@@ -51,7 +51,7 @@ def feats(x):
 
 
 def dtw(A, B):
-    """Do awaazon ka frame-dar-frame milaan. Deta hai (raasta, ausat fark)."""
+    """Frame-by-frame match of two voices. Returns (path, average difference)."""
     n, m = len(A), len(B)
     C = np.sqrt(np.maximum((A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None] - 2 * A @ B.T, 0)).astype(np.float32)
     D = np.full((n + 1, m + 1), np.inf, np.float32)
@@ -72,15 +72,15 @@ def dtw(A, B):
 
 
 def silences(db, n=9):
-    """Khamoshi ke tukde (second), kam se kam n*10 ms."""
+    """Silent stretches (seconds), at least n*10 ms long."""
     q = np.r_[1, (db > np.percentile(db, 95) - 30).astype(int), 1]
     e = np.flatnonzero(np.diff(q))
     return [(a / 100, b / 100) for a, b in zip(e[::2], e[1::2]) if b - a >= n]
 
 
 def snap(W, sil):
-    """Shabdon ke kinare asli khamoshi par bithao. Line badalne par sabse paas ki lambi khamoshi hi seema hai:
-    warna nayi line ka pehla shabd der se shuru hota dikhta hai."""
+    """Snap word edges to real silences. Between two lines the nearest long silence is the border:
+    otherwise the first word of the new line appears to start late."""
     for a, b in sil:
         for q in W:
             if abs(q["start"] - b) < .16 or a < q["start"] < b:
@@ -102,7 +102,7 @@ def snap(W, sil):
 
 
 def tighten(x, W, sil, C):
-    """Sirf khamoshi chhoti karta hai, bolne ki speed kabhi nahi. x 48 kHz mono."""
+    """Shortens silences only, never the speaking speed. x is 48 kHz mono."""
     sr, cuts = OUT_SR, []
     for a, b in sil:
         prev, nxt = [w for w in W if w["start"] < a - .02], [w for w in W if w["start"] >= b - .05]
@@ -132,10 +132,10 @@ def tighten(x, W, sil, C):
 
 
 def finish(P, src, W, C, source):
-    """Loudness barabar, khamoshi chhoti -> voice_final.wav + words.json"""
+    """Even loudness, shorter silences -> voice_final.wav + words.json"""
     I, _ = lufs(src)
     if I < -60:
-        raise SystemExit("Is file mein awaaz nahi ke barabar hai.")
+        raise SystemExit("This file is almost silent.")
     _, db = feats(audio(src, SR))
     x = audio(src, OUT_SR, f"volume={-16 - I:.2f}dB,alimiter=limit=0.84:level=0")
     y, W, n = tighten(x, W, silences(db), C)
@@ -158,7 +158,7 @@ async def _speak(text, voice, rate):
 
 
 def _times(W, marks):
-    """TTS ke shabd script se alag toot sakte hain (9%, 2nd...). Isliye akshar-dar-akshar milate hain."""
+    """TTS may split words differently from the script (9%, 2nd...), so match letter by letter."""
     A = [(c, i) for i, w in enumerate(W) for c in norm(w["word"])]
     B = [(c, s + (e - s) * k / len(t), s + (e - s) * (k + 1) / len(t)) for t0, s, e in marks for t in [norm(t0)] if t for k, c in enumerate(t)]
     hit = {}
@@ -169,13 +169,13 @@ def _times(W, marks):
             hit[i] = (min(hit[i][0], s), max(hit[i][1], e)) if i in hit else (s, e)
     miss = [i for i in range(len(W)) if i not in hit]
     if len(miss) > .3 * len(W):
-        raise SystemExit("Script aur awaaz ke shabd match nahi hue. Voice ki bhasha script ki bhasha se milti hai?")
-    for i in miss:                         # beech ka anumaan
+        raise SystemExit("The words of the script and the voice do not match. Is the voice for the same language as the script?")
+    for i in miss:                         # estimate from the neighbours
         a = max((hit[j][1] for j in hit if j < i), default=0)
         b = min((hit[j][0] for j in hit if j > i), default=marks[-1][2])
         hit[i] = (a, max(b, a + .05))
     if miss:
-        print("In shabdon ka time andaze se hai:", ", ".join(W[i]["roman"] for i in miss))
+        print("Estimated times for these words:", ", ".join(W[i]["roman"] for i in miss))
     for i, w in enumerate(W):
         w["start"], w["end"] = hit[i]
     return W
@@ -187,12 +187,12 @@ def tts(P, C):
     try:
         data, marks = asyncio.run(asyncio.wait_for(_speak(" ".join(lines), C["voice"], C["rate"]), 90))
     except Exception as e:
-        raise SystemExit(f"Voice nahi bani ({type(e).__name__}: {e}). Internet aur voice ka naam jaancho: {C['voice']}\nVoice ki list: python -m edge_tts --list-voices")
+        raise SystemExit(f"Could not create the voice ({type(e).__name__}: {e}). Check the internet connection and the voice name: {C['voice']}\nList of voices: python -m edge_tts --list-voices")
     (V / "tts.mp3").write_bytes(data)
     W = _times(W, marks)
     _, db = feats(audio(V / "tts.mp3", SR))
     sil = silences(db)
-    # TTS ke time asli awaaz se thoda aage-peeche hote hain: khamoshi ke baad ki shuruaat se fark naapo
+    # TTS times are slightly off from the real sound: measure the offset from where speech starts after silences
     lag = [min((b - w["start"] for w in W), key=abs) for _, b in sil if b < W[-1]["end"]]
     off = float(np.median(lag)) if lag else 0
     for w in W:
@@ -202,30 +202,30 @@ def tts(P, C):
     return finish(P, V / "tts.mp3", W, C, "tts")
 
 
-# ---------------------------------------------------------------- 2) user ki recording
+# ---------------------------------------------------------------- 2) the user's recording
 def align(P, C, f, force=False):
     V = P / "03_voice"
     if not (V / "tts_words.json").exists():
-        raise SystemExit("Pehle 'voice' chalao: recording ko milane ke liye TTS ka namoona chahiye.")
+        raise SystemExit("Run 'voice' first: the TTS version is needed to align the recording.")
     W = json.loads((V / "tts_words.json").read_text("utf-8"))
     if [w["word"] for w in W] != [w["word"] for w in script(P)[0]]:
-        raise SystemExit("Script badal gayi hai. Pehle 'voice' dobara chalao.")
+        raise SystemExit("The script has changed. Run 'voice' again first.")
     A, _ = feats(audio(V / "tts.mp3", SR))
     B, db = feats(audio(f, SR))
     p, cost = dtw(A, B)
-    _, bad = dtw(A, np.roll(B, len(B) // 2, 0))      # jaan-boojh kar galat milaan: yeh kaafi mehnga hona chahiye
+    _, bad = dtw(A, np.roll(B, len(B) // 2, 0))      # a deliberately wrong match: this should cost clearly more
     f2 = lambda t: float(np.interp(t * 100, p[:, 0], p[:, 1])) / 100
     for w in W:
         w["start"], w["end"] = f2(w["start"]), f2(w["end"])
-    # sahi milaan mein har nayi line kisi lambi khamoshi ke theek baad padti hai
+    # in a correct match every new line starts right after a long silence
     sil = silences(db)
     big = [b for a, b in sil if b - a > .2]
-    door = max((min((abs(b - w["start"]) for b in big), default=9) for q, w in zip(W, W[1:]) if q["line"] != w["line"]), default=0)
-    if door > .6 or cost > .975 * bad:
-        print(f"CHETAVNI: recording script se theek se nahi milti (line {door:.1f}s tak khiski, fark {cost / bad:.0%}).\n"
-              "User se poochho: koi shabd badla, chhoda ya joda gaya hai? Badla ho to script bhi wahi karo, phir 'voice' aur 'align' dobara.")
+    far = max((min((abs(b - w["start"]) for b in big), default=9) for q, w in zip(W, W[1:]) if q["line"] != w["line"]), default=0)
+    if far > .6 or cost > .975 * bad:
+        print(f"WARNING: the recording does not match the script well (lines off by up to {far:.1f}s, difference {cost / bad:.0%}).\n"
+              "Ask the user: were any words changed, skipped or added? If so, make the script match, then run 'voice' and 'align' again.")
         if not force:
-            raise SystemExit("Abhi kuch nahi badla. Phir bhi yahi recording lagani ho to --force.")
+            raise SystemExit("Nothing was changed. To use this recording anyway, add --force.")
     else:
-        print("Recording script se mil gayi.")
+        print("The recording matches the script.")
     return finish(P, f, snap(W, sil), C, "recording")

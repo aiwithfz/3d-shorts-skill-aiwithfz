@@ -1,7 +1,7 @@
-"""3D kit: shape, material, light aur camera ke tools. Look project ki style.json se aata hai.
+"""3D kit: tools for shape, material, light and camera. The look comes from the project's style.json.
 
-objects.py aur shots.py mein:  from kit import *
-Rang do tarah se: "#FF7A3C" ya style.json ke palette ka naam, jaise "main".
+In objects.py and shots.py:  from kit import *
+Colours work two ways: "#FF7A3C", or a palette name from style.json such as "main".
 """
 import json
 import math
@@ -16,7 +16,7 @@ from mathutils import Matrix, Vector
 
 try:
     import openvdb
-except ImportError:                 # purane Blender mein naam alag tha
+except ImportError:                 # older Blender versions use another name
     import pyopenvdb as openvdb
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -41,54 +41,54 @@ PALETTE, MATERIAL = STYLE["palette"], STYLE["material"]
 
 # ---------------------------------------------------------------- colour
 def lin(h, a=1.0):
-    """'#hex' ya palette ka naam -> linear rgba"""
+    """'#hex' or palette name -> linear rgba"""
     if not isinstance(h, str):
         return tuple(h) if len(h) == 4 else (*h, a)
     if not h.startswith("#"):
         if h not in PALETTE:
-            raise KeyError(f"'{h}' palette mein nahi hai. Mojood: {', '.join(PALETTE)}")
+            raise KeyError(f"'{h}' is not in the palette. Available: {', '.join(PALETTE)}")
         h = PALETTE[h]
     h = h.lstrip("#")
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c) + (a,)
 
 
-# ---------------------------------------------------------------- samay aur chaal
+# ---------------------------------------------------------------- time and motion
 def ease(t):
-    """0..1 -> dheere shuru, dheere khatam"""
+    """0..1 -> slow start, slow end"""
     t = min(max(t, 0), 1)
     return t * t * (3 - 2 * t)
 
 
 def ramp(t, a, b):
-    """t jab a se b jaye to 0 se 1 (naram)"""
+    """0 to 1 (smooth) while t goes from a to b"""
     return ease((t - a) / (b - a))
 
 
 def back(t, s=1.7):
-    """Halka overshoot wala ease-out."""
+    """Ease-out with a slight overshoot."""
     t = min(max(t, 0), 1) - 1
     return t * t * ((s + 1) * t + s) + 1
 
 
 def on_path(P, L, v):
-    """Raaste par v doori ka bindu, bina jhatke ke."""
+    """The point at distance v along a path, without jerks."""
     return np.array([np.interp(v, L, P[:, k]) for k in range(P.shape[1])])
 
 
 def pop(t, t0, d):
-    """0 se ooper uchhalta scale. Kabhi poora 0 nahi."""
+    """A scale that springs up from 0. Never exactly 0."""
     return max(back((t - t0) / d), .001)
 
 
 def wall(F, lum, th, cut=0.0, k=.03):
-    """Lumen ke charon taraf deewar, camera ki taraf (y < cut) kati hui."""
+    """A wall around a hollow, cut open on the camera side (y < cut)."""
     d = smax(smax(lum - th, -lum, .02), cut - F.Y, k)
     return d, {"layer": np.clip(lum / th, 0, 1)}
 
 
 def facing(d):
-    """X dhuri d ki taraf, Y dhuri camera ke saath: khula munh hamesha side se dikhe."""
+    """X axis towards d, Y axis along the view: an open mouth is always seen from the side."""
     x = Vector(d).normalized()
     y = (Vector((0, 1, 0)) - x * x.y).normalized()
     return Matrix((x, y, x.cross(y))).transposed().to_euler()
@@ -136,7 +136,7 @@ def smax(a, b, k):
 
 # ---------------------------------------------------------------- SDF field
 class Field:
-    """Samaan grid. Array ka kram [x, y, z]."""
+    """An even grid. Array order is [x, y, z]."""
 
     def __init__(self, lo, hi, h):
         self.lo, self.h = np.array(lo, np.float32), h
@@ -145,7 +145,7 @@ class Field:
         self.shape = tuple(len(a) for a in ax)
 
     def path(self, pts, samples=260, closed_param=False):
-        """pts: [(x, z, r)...] XZ plane ka raasta. Deta hai (d2, side, s, r) sab (nx,nz)."""
+        """pts: [(x, z, r)...] a path in the XZ plane. Returns (d2, side, s, r), each (nx,nz)."""
         P = catmull(np.array(pts, float), samples)
         x, z = self.X[:, 0, 0][:, None], self.Z[0, 0, :][None, :]
         best = np.full((self.shape[0], self.shape[2]), 1e9, np.float32)
@@ -189,7 +189,7 @@ class Field:
         return d - r
 
     def noise(self, freq, seed=0):
-        """Grid par sasta noise: mote grid par nikaal kar failaya hua."""
+        """Cheap noise on the grid: computed on a coarse grid, then upscaled."""
         st = max(1, int(round(.22 / freq / self.h)))
         ax = [np.arange(0, n + st, st) for n in self.shape]
         g = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3) * self.h + self.lo
@@ -226,7 +226,7 @@ class Field:
         g.transform = openvdb.createLinearTransform(voxelSize=self.h)
         p, q = g.convertToQuads(isovalue=0.0)
         p = p + self.lo
-        # normal bahar ki taraf hai ya nahi, ek quad se jaancho
+        # check on one quad whether the normals point outwards
         n = min(len(q), 400)
         a, b, c = p[q[:n, 0]], p[q[:n, 1]], p[q[:n, 2]]
         nn = np.cross(b - a, c - a)
@@ -250,9 +250,9 @@ def catmull(P, n):
     return .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - a - 3 * c + d) * f ** 3)
 
 
-# ---------------------------------------------------------------- bheed aur girna
+# ---------------------------------------------------------------- crowds and falling
 def pack(sdf, r, seed, box, n_iter=260, g=(0, 0, -.004), fill=.9):
-    """Golon ko ek jagah ke andar thoonso. sdf(p) < 0 = andar."""
+    """Pack balls inside a shape. sdf(p) < 0 = inside."""
     rng = np.random.default_rng(seed)
     p = rng.uniform(box[0], box[1], (len(r), 3))
     e = .02
@@ -268,7 +268,7 @@ def pack(sdf, r, seed, box, n_iter=260, g=(0, 0, -.004), fill=.9):
 
 
 def simulate(p, r, n, dt, project, gravity=-9.0, push=None, sub=5, iters=5, fill=.98, damp=.992, start=None):
-    """Golon ka asli girna aur takrana (position based dynamics). Deta hai (n, m, 3)."""
+    """Balls really falling and colliding (position based dynamics). Returns (n, m, 3)."""
     p, v, out, h = p.copy(), np.zeros_like(p), [], dt / sub
     G, m = np.array((0, 0, gravity)), len(r)
     rr = (r[:, None] + r[None]) * fill
@@ -293,7 +293,7 @@ def simulate(p, r, n, dt, project, gravity=-9.0, push=None, sub=5, iters=5, fill
 
 
 def smooth_track(P, sigma=2.0):
-    """Simulation ki positions (frame, cheez, 3) ko samay mein naram karo: ruk-ruk kar sarakna hat jata hai."""
+    """Smooth simulated positions (frame, item, 3) over time: removes stop-and-go sliding."""
     k = np.arange(-int(3 * sigma), int(3 * sigma) + 1)
     w = np.exp(-.5 * (k / sigma) ** 2)
     w /= w.sum()
@@ -302,7 +302,7 @@ def smooth_track(P, sigma=2.0):
 
 
 def at_frame(P, f):
-    """Simulation ka frame f (dashamlav bhi chalega)."""
+    """Frame f of the simulation (fractions are fine)."""
     f = min(max(f, 0), len(P) - 1)
     i = min(int(f), len(P) - 2)
     return P[i] + (P[i + 1] - P[i]) * (f - i)
@@ -342,7 +342,7 @@ def grid_obj(name, V, mat, wrap=False, smooth=True):
 
 
 def lathe(name, prof, mat, loc=(0, 0, 0), seg=96):
-    """prof: [(r, z)...] neeche se upar"""
+    """prof: [(r, z)...] from bottom to top"""
     pr = np.array(prof, float)
     a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
     V = np.stack([pr[:, :1] * np.cos(a), pr[:, :1] * np.sin(a), np.repeat(pr[:, 1:], seg, 1)], -1)
@@ -372,7 +372,7 @@ def copy_of(ob, loc, scale=1.0, rot=(0, 0, 0), mat=None):
 
 
 def lump(name, r, mat, loc=(0, 0, 0), seed=1, scale=(1, 1, 1), rot=(0, 0, 0), sub=6, crease=1.0):
-    """Naram, tedha-medha, tehon wala tukda (aata, gum, mitti, pathar)."""
+    """A soft, uneven, folded lump (dough, gum, clay, rock)."""
     ob = ico(name, 1.0, mat, sub=sub)
     n = np.empty(len(ob.data.vertices) * 3, np.float32)
     ob.data.vertices.foreach_get("co", n)
@@ -389,7 +389,7 @@ def lump(name, r, mat, loc=(0, 0, 0), seed=1, scale=(1, 1, 1), rot=(0, 0, 0), su
 
 
 def cube(name, size, mat, loc=(0, 0, 0), round_=.12, rot=(0, 0, 0), seg=6):
-    """Gol kinaron wala dabba. size: (x, y, z), round_: kinara (sabse chhoti side ka hissa)."""
+    """A box with rounded edges. size: (x, y, z), round_: edge radius (as a share of the shortest side)."""
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     ob = bpy.context.object
     ob.name = name
@@ -406,14 +406,14 @@ def cube(name, size, mat, loc=(0, 0, 0), round_=.12, rot=(0, 0, 0), seg=6):
 
 
 def tube(name, pts, r, mat, samples=120, seg=28, caps=True):
-    """3D raaste par pipe. pts: [(x,y,z)...], r: number ya har bindu ka radius."""
+    """A tube along a 3D path. pts: [(x,y,z)...], r: a number, or one radius per point."""
     P0 = np.array(pts, float)
     R0 = np.full(len(P0), r, float) if np.isscalar(r) else np.array(r, float)
     Q = catmull(np.c_[P0, R0], samples)
     P, R = Q[:, :3], np.maximum(Q[:, 3], 1e-4)
     T = np.gradient(P, axis=0)
     T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9
-    # parallel transport: pipe beech mein marodti nahi
+    # parallel transport: the tube does not twist midway
     u = np.cross(T[0], (0, 0, 1) if abs(T[0][2]) < .9 else (1, 0, 0))
     U = [u / np.linalg.norm(u)]
     for t in T[1:]:
@@ -421,7 +421,7 @@ def tube(name, pts, r, mat, samples=120, seg=28, caps=True):
         U.append(u / (np.linalg.norm(u) + 1e-9))
     U = np.array(U)
     V = np.cross(T, U)
-    if caps:                       # gol sire
+    if caps:                       # round ends
         k = np.linspace(0, PI / 2, 9)[:-1]
         P = np.vstack([P[0] - T[0] * R[0] * np.cos(k)[:, None], P, (P[-1] + T[-1] * R[-1] * np.cos(k)[:, None])[::-1]])
         R = np.r_[np.maximum(R[0] * np.sin(k), 1e-4), R, np.maximum(R[-1] * np.sin(k), 1e-4)[::-1]]
@@ -432,7 +432,7 @@ def tube(name, pts, r, mat, samples=120, seg=28, caps=True):
 
 
 def group(objs, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
-    """Kai hisson ko ek cheez banao, phir ek saath hilao/ghumao/bada karo. Deta hai empty."""
+    """Join several parts into one thing to move/rotate/scale together. Returns an empty."""
     e = link(bpy.data.objects.new("group", None))
     for o in objs:
         if o.parent is None:
@@ -442,27 +442,27 @@ def group(objs, loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
 
 
 def text3d(body, size, mat, loc, side_mat=None, rot=(math.pi / 2, 0, 0), extrude=.09, fat=.0):
-    """3D text. Poore size par banao, chhota-bada karna ho to object ka scale badlo (size badalne se akshar kaanpte hain)."""
+    """3D text. Build it at full size and animate the object's scale (changing size makes the letters jitter)."""
     c = bpy.data.curves.new("text", "FONT")
     c.body, c.size, c.extrude, c.offset = body, size, extrude * size, fat * size
     f = find_font("heavy")[0]
-    if f:                          # na mile to Blender ka apna font
+    if f:                          # if none is found, Blender's own font is used
         c.font = bpy.data.fonts.load(f, check_existing=True)
     c.bevel_depth, c.bevel_resolution = .022 * size, 4
     c.align_x, c.align_y, c.resolution_u = "CENTER", "CENTER", 12
     c.materials.append(mat)
     ob = link(bpy.data.objects.new("text", c))
     ob.location, ob.rotation_euler = loc, rot
-    # akshar ek doosre par chadhte hain, remesh se sab ek thos tukda ban jata hai (seam nahi)
+    # letters overlap each other; remeshing turns them into one solid piece (no seams)
     m = ob.modifiers.new("ek", "REMESH")
     m.mode, m.voxel_size, m.use_smooth_shade = "VOXEL", max(.007 * size, .004), True
     return ob
 
 
 def arrow(mat, pts, width=.16, name="arrow", head=2.3, thick=.05, y=0.0, grow=1.0):
-    """XZ plane mein mudne wala mota 3D arrow. pts: [(x,z)...]"""
+    """A thick curved 3D arrow in the XZ plane. pts: [(x,z)...]"""
     P = catmull(np.array([(a, b, 0) for a, b in pts], float), 400)[:, :2]
-    q = np.linspace(0, 399 * grow, 60)      # grow: teer kitna ban chuka hai
+    q = np.linspace(0, 399 * grow, 60)      # grow: how much of the arrow has been drawn
     P = np.stack([np.interp(q, np.arange(400), P[:, i]) for i in (0, 1)], 1)
     T = np.gradient(P, axis=0)
     T /= np.linalg.norm(T, axis=1, keepdims=True)
@@ -511,7 +511,7 @@ def _bump(N, L, b, layers, coord="Object"):
 
 
 def plastic(name, col="main", rough=None, sss=None, coat=None, metal=0.0, bump=(), emit=0.0, sss_scale=.12, vary=0.0):
-    """Sabse zyada kaam ka material. rough / sss / coat khaali chhodo to style.json ki finish lagti hai."""
+    """The most useful material. Leave rough / sss / coat empty to use the finish from style.json."""
     m, N, L, b = _mat(name)
     c = lin(col)
     rough = MATERIAL["roughness"] if rough is None else rough
@@ -544,12 +544,12 @@ def metal(name, col="#D9DEE4", rough=.22, bump=()):
 
 
 def soft(name, col="main", bump=((7, .25), (38, .12))):
-    """Naram, thoda paarbhaasi: gum, jelly, skin jaisi satah, mithai. Chamak style.json ke hisaab se."""
+    """Soft and slightly translucent: gum, jelly, skin-like surfaces, sweets. Shine follows style.json."""
     return plastic(name, col, rough=max(.3, MATERIAL["roughness"]), sss=.35, coat=min(1, MATERIAL["coat"] * 1.3), bump=bump, sss_scale=.15, vary=.12)
 
 
 def clay(name, col="main"):
-    """Matte mitti / clay look, halke ungli ke nishan."""
+    """Matte clay look with faint finger marks."""
     return plastic(name, col, rough=.75, sss=.08, coat=0, bump=[(3, .18), (16, .10)])
 
 
@@ -558,7 +558,7 @@ def neon(name, col, power=2.5):
 
 
 def juice(name, col, emit=.16, trans=.4, deep=None):
-    """Chamakdar rangeen liquid jo kabhi kaala nahi padta."""
+    """A bright coloured liquid that never turns black."""
     m = plastic(name, col, rough=.07, sss=.5, coat=1, emit=emit, sss_scale=.4, bump=[(3.5, .12)])
     N, L = m.node_tree.nodes, m.node_tree.links
     b = N["Principled BSDF"]
@@ -578,7 +578,7 @@ def juice(name, col, emit=.16, trans=.4, deep=None):
 
 
 def bubble_mat(name="bubble", col="#F4FFFF", rim=1.0):
-    """Bulbula ya boond: beech se saaf, kinare safed."""
+    """A bubble or drop: clear in the middle, white at the rim."""
     m, N, L, b = _mat(name)
     tr, em, gl, m1, m2, lw = (N.new("ShaderNode" + k) for k in ("BsdfTransparent", "Emission", "BsdfAnisotropic", "MixShader", "MixShader", "LayerWeight"))
     em.inputs["Color"].default_value, em.inputs["Strength"].default_value = lin(col), rim
@@ -595,8 +595,8 @@ def bubble_mat(name="bubble", col="#F4FFFF", rim=1.0):
 
 
 def glass(name, col="#FFFFFF", rough=.0, ior=1.33, density=0.0, bump=(), clear=0.0, glow=0.0):
-    """clear: kitna seedha paar dikhe (0..1), taaki andar ki cheez dabe nahi.
-    glow: apna halka rang. Rangeen background ke aage paani mata-maila lage to .1-.3 do."""
+    """clear: how much you see straight through (0..1), so things inside stay visible.
+    glow: a faint colour of its own. Use .1-.3 if water looks muddy against a coloured background."""
     m, N, L, b = _mat(name)
     b.inputs["Base Color"].default_value = lin(col)
     b.inputs["Transmission Weight"].default_value = 1
@@ -619,11 +619,11 @@ def glass(name, col="#FFFFFF", rough=.0, ior=1.33, density=0.0, bump=(), clear=0
 
 
 def thin_glass(name="thinglass"):
-    """Patla kaanch: sirf kinare aur reflection dikhte hain."""
+    """Thin glass: only the edges and reflections show."""
     m, N, L, b = _mat(name)
     tr, gl, mx, fr = (N.new("ShaderNode" + k) for k in ("BsdfTransparent", "BsdfAnisotropic", "MixShader", "LayerWeight"))
     gl.inputs["Roughness"].default_value = .02
-    # "Facing", "Fresnel" nahi: Fresnel andar wali satah par poora sheesha ban kar kaanch kaala kar deta hai
+    # "Facing", not "Fresnel": on inner faces Fresnel becomes a full mirror and turns the glass black
     fr.inputs["Blend"].default_value = .22
     L.new(fr.outputs["Facing"], mx.inputs["Fac"])
     L.new(tr.outputs[0], mx.inputs[1])
@@ -632,12 +632,12 @@ def thin_glass(name="thinglass"):
     return m
 
 
-# ---- parat wali kati hui satah (organ, phal, zameen, cable): ramp badal kar kuch bhi
+# ---- layered cut surface (organ, fruit, soil, cable): change the ramp for anything else
 FLESH = [(0, "#E9636F"), (.12, "#F27F86"), (.24, "#FFD9C9"), (.40, "#FFC2B0"), (.48, "#D8404C"), (.80, "#C22F3E"), (.90, "#F08A84"), (1, "#E0606A")]
 
 
 def flesh(name="flesh", ramp=None, veins=.38, bump=((5, .35), (22, .22)), sss=.18, red=0.0):
-    """'layer' attribute: 0 = andar ki parat, 1 = bahar. Kati hui satah par paratein dikhti hain."""
+    """'layer' attribute: 0 = inner layer, 1 = outer. The layers show on the cut surface."""
     m, N, L, b = _mat(name)
     at = N.new("ShaderNodeAttribute")
     at.attribute_name = "layer"
@@ -715,7 +715,7 @@ def flesh(name="flesh", ramp=None, veins=.38, bump=((5, .35), (22, .22)), sss=.1
 
 
 def _wood(N, L, b, tc, a, c):
-    """Lakdi: lambi dhariyan + phatton ke jod. Koi downloaded photo nahi."""
+    """Wood: long grain + plank joints. No downloaded photo."""
     mp, no, wv, br = (N.new("ShaderNode" + k) for k in ("Mapping", "TexNoise", "TexWave", "TexBrick"))
     mp.inputs["Scale"].default_value = (.5, 5, 1)
     L.new(tc.outputs["Object"], mp.inputs["Vector"])
@@ -743,8 +743,8 @@ def _wood(N, L, b, tc, a, c):
 
 
 def floor(z=0.0, kind=None, fade=(3, 9)):
-    """Zameen/table jo door jaakar background mein ghul jati hai, isliye horizon ki lakeer nahi banti.
-    kind: 'smooth' | 'wood' | 'none' (khaali = style.json)"""
+    """A floor/table that fades into the background far away, so there is no horizon line.
+    kind: 'smooth' | 'wood' | 'none' (empty = style.json)"""
     F = STYLE["floor"]
     kind = kind or F["kind"]
     if kind == "none":
@@ -781,16 +781,16 @@ def floor(z=0.0, kind=None, fade=(3, 9)):
 
 # ---------------------------------------------------------------- scene, light, camera
 def pick_device():
-    """Sabse tez GPU, warna CPU. Deta hai (type, [naam])."""
+    """The fastest GPU, otherwise the CPU. Returns (type, [names])."""
     p = bpy.context.preferences.addons["cycles"].preferences
-    want = os.environ.get("REEL_DEVICE", "").upper()        # REEL_DEVICE=CPU se zabardasti
+    want = os.environ.get("REEL_DEVICE", "").upper()        # REEL_DEVICE=CPU forces it
     for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
         if want and want != kind:
             continue
         try:
             p.compute_device_type = kind
             p.get_devices()
-        except Exception:                                   # is Blender mein yeh type hai hi nahi
+        except Exception:                                   # this Blender does not have that type
             continue
         d = [x for x in p.devices if x.type == kind]
         if d:
@@ -819,7 +819,7 @@ def reset():
 
 
 def world(center=None, glow=None, mid=None, edge=None, size=None, hdri=None, rot=0.0):
-    """Camera ko style ka gradient dikhta hai (beech mein glow), light aur reflection HDRI se aate hain."""
+    """The camera sees the style's gradient (glow in the middle); light and reflections come from the HDRI."""
     B = STYLE["background"]
     center, glow, mid, edge, size = center or B["center"], glow or B["glow"], mid or B["mid"], edge or B["edge"], size or B["size"]
     hdri = STYLE["light"]["hdri"] if hdri is None else hdri
@@ -875,7 +875,7 @@ def area(loc, target, size, power, col="#FFFFFF"):
 
 
 def lights(c=(0, 0, 0), s=1.0, key=None, rim=None, fill=None):
-    """Badi naram key, peeche se rim, halka rangeen fill. c: subject ka beech, s: subject kitna bada (1 = ~2 unit)."""
+    """Large soft key, rim from behind, faint coloured fill. c: centre of the subject, s: its size (1 = ~2 units)."""
     G = STYLE["light"]
     key, rim, fill = (G[k] if v is None else v for k, v in (("key", key), ("rim", rim), ("fill", fill)))
     c, k = Vector(c), s * s
@@ -883,15 +883,15 @@ def lights(c=(0, 0, 0), s=1.0, key=None, rim=None, fill=None):
     area(c + Vector((3.2 * x, -4.2, 4.5)) * s, c, G["key_size"] * s, key * k, G["key_color"])
     area(c + Vector((-3.6 * x, 3.0, 2.6)) * s, c, 1.8 * s, rim * k, G["rim_color"])
     low = area(c + Vector((3.4 * x, 2.8, .6)) * s, c, 1.6 * s, rim * .5 * k, G["rim_color"])
-    low.visible_glossy = False          # neechi light chamakte farsh par safed dhabba banati hai
+    low.visible_glossy = False          # a low light makes a white blob on a glossy floor
     area(c + Vector((-3.8 * x, -3.6, -.6)) * s, c, 3.0 * s, fill * k, G["fill_color"])
 
 
-MOVE = None   # render.py yahan pose(k) rakhta hai: k = is frame se kitne frame aage/peeche
+MOVE = None   # render.py puts pose(k) here: k = frames before/after this one
 
 
 def camera(loc, target, lens=None, fstop=None, focus=None, roll=0.0):
-    """lens / fstop khaali = style.json. focus: jis bindu par dhyan ho."""
+    """empty lens / fstop = style.json. focus: the point to keep sharp."""
     lens, fstop = lens or STYLE["camera"]["lens"], fstop or STYLE["camera"]["fstop"]
     d = bpy.data.cameras.new("cam")
     d.clip_start = .01
@@ -914,7 +914,7 @@ def camera(loc, target, lens=None, fstop=None, focus=None, roll=0.0):
     s.camera = ob
     still = dict(orbit=0, push=1, panx=0, pany=0, zoom=1)
     if MOVE and MOVE(0)["fast"]:
-        # whip/zoom transition: camera ka asli motion blur
+        # whip/zoom transition: real camera motion blur
         s.render.use_motion_blur, s.render.motion_blur_shutter = True, .6
         for k in (-1, 1, 0):
             pose(MOVE(k))

@@ -1,13 +1,13 @@
-"""Is reel ki 3D cheezein. Har function ek cheez banata hai aur usi ko lautata hai (origin ke paas, ~2 unit bada).
+"""The 3D objects of this reel. Each function builds one object and returns it (near the origin, ~2 units big).
 
-Akele dekhna:  reel.py objects
-Tools aur recipe:  skill ke references/object-recipes.md
+See them alone:    reel.py objects
+Tools and recipes: references/object-recipes.md in the skill
 """
 from kit import *
 
 
-def namoona():
-    return cube("dabba", 1.4, plastic("dabba", "main"))
+def sample():
+    return cube("box", 1.4, plastic("box", "main"))
 
 
-OBJECTS = {"namoona": namoona}      # naam -> function
+OBJECTS = {"sample": sample}      # name -> function

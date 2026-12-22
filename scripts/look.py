@@ -1,7 +1,7 @@
-"""Reference photo/video ka look naapna, aur apne render se milana.
+"""Measures the look of a reference photo/video and compares it with your render.
 
-Yeh sirf woh naapta hai jo ginti mein aata hai: rang, roshni, contrast, blur, cut ki raftaar.
-Shape aur material Claude khud frame dekh kar likhta hai (references/style-reading.md)."""
+This only measures what can be counted: colour, brightness, contrast, blur, cutting pace.
+Claude judges shape and material by looking at the frames (references/style-reading.md)."""
 import json
 from pathlib import Path
 
@@ -27,7 +27,7 @@ def lab(c):
 
 
 def clusters(px, k=7, it=14):
-    """k-means Lab mein. Deta hai [(rang rgb, hissa)], bada pehle."""
+    """k-means in Lab. Returns [(rgb colour, share)], largest first."""
     rng = np.random.default_rng(3)
     px = px[rng.permutation(len(px))[:16000]]
     L = lab(px)
@@ -44,7 +44,7 @@ def clusters(px, k=7, it=14):
 
 
 def measure(I):
-    """I: (h, w, 3) 0..255. Kinare = background, beech = subject."""
+    """I: (h, w, 3) 0..255. Edges = background, middle = subject."""
     I = np.asarray(I, np.float32)
     h, w = I.shape[:2]
     Y = I @ (.2126, .7152, .0722) / 255
@@ -53,7 +53,7 @@ def measure(I):
     side = np.concatenate([I[:top, :e].reshape(-1, 3), I[:top, -e:].reshape(-1, 3), I[:e].reshape(-1, 3)])
     bg = np.median(side, 0)
     d = np.sqrt(((lab(I) - lab(bg)) ** 2).sum(2))
-    near = d < 22                               # background jaisa
+    near = d < 22                               # looks like background
     yy, xx = np.mgrid[:h, :w]
     r = np.hypot((xx / w - .5) * 1.0, (yy / h - .45) * 1.6)
     ring = near & (r < .45)
@@ -69,7 +69,7 @@ def measure(I):
 
 
 def cuts(F, fps):
-    """Rang ke histogram ke achanak badalne se cut. Tez camera move bhi gina jaa sakta hai."""
+    """Finds cuts from sudden colour histogram changes. A fast camera move can also be counted."""
     H = np.array([np.histogramdd(f.reshape(-1, 3) / 256, bins=(6, 6, 6), range=((0, 1),) * 3)[0].ravel() for f in F[:, ::2, ::2]])
     H /= H.sum(1, keepdims=True)
     d = np.abs(np.diff(H, axis=0)).sum(1) / 2
@@ -95,7 +95,7 @@ def font(size):
 
 
 def sheet(items, out, cols=6, w=270, h=480, pad=12, bar=62):
-    """items: [(PIL image, naam)]. naam mein \\n ho to do line."""
+    """items: [(PIL image, name)]. A \\n in the name gives two lines."""
     rows = -(-len(items) // cols)
     cols = min(cols, len(items))
     S = Image.new("RGB", (cols * (w + pad) + pad, rows * (h + bar + pad) + pad), "#15181E")
@@ -105,7 +105,7 @@ def sheet(items, out, cols=6, w=270, h=480, pad=12, bar=62):
         S.paste(fit(im, w, h), (x, y))
         f = font(20)
         for k, l in enumerate(t.split("\n")):
-            while f.getlength(l) > w - 4:          # lamba naam bagal wale par na chadhe
+            while f.getlength(l) > w - 4:          # keep a long name off its neighbour
                 l = l[:-2].rstrip() + "…"
             d.text((x + 2, y + h + 5 + 26 * k), l, font=f, fill="#8FD6E6" if k else "white")
     S.save(out)
@@ -113,12 +113,12 @@ def sheet(items, out, cols=6, w=270, h=480, pad=12, bar=62):
 
 
 def _suggest(ms):
-    """Naap -> style.json ke shuruaati number. Aankh se jaanchna zaroori hai."""
-    ms = [m for m in ms if m["bg_share"] >= .25] or ms          # macro frame mein background hota hi nahi
+    """Measurements -> starting numbers for style.json. Always check them by eye."""
+    ms = [m for m in ms if m["bg_share"] >= .25] or ms          # macro frames have no background at all
     med = lambda k: float(np.median([m[k] for m in ms]))
     rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
     E = np.array([rgb(m["edge"]) for m in ms])
-    # sabse aam background: har ek ka baaki sab se faasla, sabse chhota jeeta
+    # most typical background: the one with the smallest distance to all the others
     LE = lab(E)
     k = int(np.median(np.sqrt(((LE[:, None] - LE[None]) ** 2).sum(2)), 1).argmin())
     edge, glow = E[k], rgb(ms[k]["glow"])
@@ -152,14 +152,14 @@ def small(f):
 
 
 def from_frames(files):
-    """Claude ke chune hue frames se style. Poori video ke ausat se behtar: har scene ka background alag hota hai."""
+    """Style from frames Claude picked. Better than averaging the whole video, because every scene has its own background."""
     return _suggest([measure(small(f)) for f in files])
 
 
 def analyze(P, every=None):
     src = sorted(f for f in (P / "01_reference").iterdir() if f.suffix.lower() in PIC | VID)
     if not src:
-        raise SystemExit("01_reference khaali hai. Reference nahi hai to yeh step chhod do aur style.json khud bharo.")
+        raise SystemExit("01_reference is empty. If there is no reference, skip this step and fill in style.json yourself.")
     A = P / "01_reference" / "analysis"
     A.mkdir(exist_ok=True)
     out, ms = {}, []
@@ -196,13 +196,13 @@ def analyze(P, every=None):
 
 
 def compare(ref, mine, out):
-    """Reference aur apna render saath-saath + kya badalna hai."""
+    """Reference and your render side by side + what to change."""
     R, M = Image.open(ref).convert("RGB"), Image.open(mine).convert("RGB")
     a, b = (measure(np.asarray(im.resize((180, 320), Image.LANCZOS))) for im in (R, M))
     h = 900
     S = Image.new("RGB", (1220, h + 150), "#15181E")
     d = ImageDraw.Draw(S)
-    for i, (im, m, t) in enumerate(((R, a, "reference"), (M, b, "apna"))):
+    for i, (im, m, t) in enumerate(((R, a, "reference"), (M, b, "yours"))):
         x = 20 + i * 600
         S.paste(fit(im, 580, h), (x, 50))
         d.text((x, 14), t, font=font(24), fill="white")
@@ -213,12 +213,12 @@ def compare(ref, mine, out):
     for k in ("edge", "glow"):
         e = float(np.sqrt(((lb(a[k]) - lb(b[k])) ** 2).sum()))
         if e > 10:
-            say.append(f"background {k}: reference {a[k]}, apna {b[k]} (fark {e:.0f}) -> style.json background.{k}")
-    for k, lim, up, dn in (("brightness", .07, "exposure ya light.hdri badhao", "exposure ya light.hdri ghatao"),
-                           ("contrast", .12, "light.key badhao, fill ghatao", "light.fill badhao, key_size badhao"),
-                           ("saturation", .10, "palette ke rang zyada gehre karo", "palette ke rang halke karo"),
-                           ("highlights", .04, "roughness ghatao, coat badhao (zyada chamak)", "roughness badhao, coat ghatao (kam chamak)"),
-                           ("sharp_middle", .5, "fstop ghatao (background zyada dhundhla)", "fstop badhao (background kam dhundhla)")):
+            say.append(f"background {k}: reference {a[k]}, yours {b[k]} (difference {e:.0f}) -> style.json background.{k}")
+    for k, lim, up, dn in (("brightness", .07, "raise exposure or light.hdri", "lower exposure or light.hdri"),
+                           ("contrast", .12, "raise light.key, lower fill", "raise light.fill, raise key_size"),
+                           ("saturation", .10, "make the palette colours stronger", "make the palette colours softer"),
+                           ("highlights", .04, "lower roughness, raise coat (glossier)", "raise roughness, lower coat (less glossy)"),
+                           ("sharp_middle", .5, "lower fstop (blurrier background)", "raise fstop (sharper background)")):
         if abs(a[k] - b[k]) > lim:
-            say.append(f"{k}: reference {a[k]}, apna {b[k]} -> {up if a[k] > b[k] else dn}")
+            say.append(f"{k}: reference {a[k]}, yours {b[k]} -> {up if a[k] > b[k] else dn}")
     return say

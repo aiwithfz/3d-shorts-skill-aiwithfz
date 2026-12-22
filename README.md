@@ -1,112 +1,114 @@
 # 3d-shorts-skill-aiwithfz
 
-**Ek photo ya video ka 3D look do, aur usi look mein apni nayi 3D cheezein banwao.**
+**Give it the 3D look of a photo or video, and get your own new 3D objects in that same look.**
 
-Yeh Claude Code ki ek skill hai. Claude reference dekh kar samajhta hai ki uska 3D style kaise bana hai, phir usi style mein naye objects code se banata hai. Chaho to un objects se poori vertical reel bhi ban jaati hai: script, awaaz, shot plan, test photos, preview, captions, sound aur final MP4.
+This is a skill for Claude Code. Claude studies a reference, works out how its 3D style is made, and then builds new objects in that style with code. If you want, it turns those objects into a complete vertical reel: script, voice, shot plan, test photos, preview, captions, sound and the final MP4.
 
-![Wahi teen cheezein, teen alag look mein](assets/demo-styles.jpg)
+![The same three objects in three different looks](assets/demo-styles.jpg)
 
-*Upar: machhli, molecule aur taraazu ka code ek hi hai. Har row mein sirf look badla hai.*
+*The code for the fish, the molecule and the scales is the same in every row. Only the look has changed.*
 
-## Style copy ka matlab
+## What "copying a style" means
 
-Claude reference mein yeh paanch cheezein dekhta hai:
+Claude looks at five things in the reference:
 
-| | Kya dekhta hai | Nayi cheez mein kya aata hai |
+| | What it looks at | What carries over to the new object |
 |---|---|---|
-| **Shape** | kinare kitne gol, hisse kitne mote, detail kitni | wahi golai, wahi mota-patla mizaaj |
-| **Material** | plastic, clay, jelly, dhaatu, kaanch | wahi chamak aur wahi satah |
-| **Light** | kahan se aa rahi hai, naram ya teekhi, kinare par rang | wahi parchhai aur glow |
-| **Camera** | lens, unchai, dhundhla background, chaal | wahi nazar aur wahi raftaar |
-| **Colours** | background, main rang, dhyan kheenchne wala rang | wahi palette, ek file mein |
+| **Shape** | how round the edges are, how thick the parts are, how much detail there is | the same roundness and proportions |
+| **Material** | plastic, clay, jelly, metal, glass | the same shine and surface |
+| **Light** | where it comes from, soft or hard, coloured edges | the same shadows and glow |
+| **Camera** | lens, height, background blur, movement | the same viewpoint and pace |
+| **Colours** | background, main colour, attention colour | the same palette, in one file |
 
-Yeh sab `style.json` mein likha jaata hai. Ek number badlo, saari cheezein saath badal jaati hain.
+All of it is written to `style.json`. Change one number and every object changes with it.
 
-**Look copy hota hai, cheez nahi.** Reference ke character, logo, naam ya poora scene skill nahi uthati. Mizaaj wahi, cheez aapki.
+**The look is copied, not the thing itself.** The skill does not take characters, logos, names or whole scenes from a reference. Same mood, your own objects.
 
-## Kaisi cheezein ban sakti hain
+## What it can make
 
-- Roz ki cheezein: phone, bottle, dabba, gilaas, khaana
-- Jaanwar, phal, organ aur doosri naram judi hui shape
-- Kati hui cheez jiske andar ki paratein dikhen: zameen, cable, nali, phal
-- Paani, barf, bulbule, jelly, juice
-- Bahut saari cheezein jo sach mein girti aur takrati hain
-- 3D text aur samjhane wale teer
+- Everyday things: phones, bottles, boxes, glasses, food
+- Animals, fruit, organs and other soft, joined shapes
+- Cutaways that show the layers inside: soil, cables, tubes, fruit
+- Water, ice, bubbles, jelly, juice
+- Crowds of objects that really fall and collide
+- 3D text and arrows for explaining things
 
-![Namoona reel ke chaar shot](assets/demo-shots.jpg)
+![Four shots from the sample reel](assets/demo-shots.jpg)
 
-*Skill ke saath aaya namoona: "Barf paani par kyon tairti hai".*
+*The sample that comes with the skill: "Why ice floats".*
 
-## Kaise use karein
+## How to use it
 
-Install ke baad Claude Code mein seedha likho:
+After installing, just ask in Claude Code:
 
-> Is photo ka 3D look samjho aur usi style mein ek chai ka cup, ek biscuit aur ek ketli banao.
+> Study the 3D look of this photo and make a tea cup, a biscuit and a kettle in the same style.
 
-> 01_reference mein ek video hai. Uska style copy karke "bijli kaise banti hai" par 25 second ki reel banao.
+> There is a video in 01_reference. Copy its style and make a 25 second reel about how electricity is made.
 
-> Reference nahi hai. Clay jaisa look chahiye, topic: madhumakkhi shahad kaise banati hai.
+> I have no reference. I want a clay look. Topic: how bees make honey.
 
-Aage ka raasta:
+You can ask in any language, and the reel can be in any language that has a matching voice.
 
-1. **Look** samajh kar likha jaata hai
-2. **Objects** bante hain aur reference ke saath rakh kar milaye jaate hain
-3. **Script** aur **awaaz** (computer ki, ya aapki apni recording)
-4. **Shot plan** aur **test photos**
-5. **Aapka approval.** Iske bina poora render shuru hi nahi hota
-6. **Preview**, phir **final reel** captions aur sound ke saath
+What happens next:
 
-Sirf objects chahiye to step 2 par ruk sakte ho.
+1. The **look** is studied and written down
+2. **Objects** are built and compared side by side with the reference
+3. **Script** and **voice** (computer voice, or your own recording)
+4. **Shot plan** and **test photos**
+5. **Your approval.** The full render will not start without it
+6. **Preview**, then the **final reel** with captions and sound
+
+If you only want objects, you can stop at step 2.
 
 ## Install
 
-Folder ko Claude ke skills folder mein rakho, naam wahi rehne do:
+Put the folder in Claude's skills folder and keep its name:
 
-| System | Jagah |
+| System | Location |
 |---|---|
 | Windows | `%USERPROFILE%\.claude\skills\3d-shorts-skill-aiwithfz` |
 | Mac / Linux | `~/.claude/skills/3d-shorts-skill-aiwithfz` |
 
-Git ho to seedha:
+With git:
 
 ```
 git clone https://github.com/aiwithfz/3d-shorts-skill-aiwithfz ~/.claude/skills/3d-shorts-skill-aiwithfz
 ```
 
-(Windows par yeh PowerShell mein chalao.)
+(On Windows, run this in PowerShell.)
 
-Phir naya Claude Code session kholo aur likho: *"3d-shorts skill ka check chalao"*. Kuch kam ho to install ka tareeka wahi bata dega.
+Then open a new Claude Code session and type: *"run the 3d-shorts skill check"*. If anything is missing, it tells you how to install it.
 
 ## Requirements
 
 - Claude Code
-- Python 3.10 ya naya, aur `pip install -r requirements.txt`
-- Blender 4.2 ya naya (jaanch 5.2 par hui hai)
+- Python 3.10 or newer, and `pip install -r requirements.txt`
+- Blender 4.2 or newer (tested with 5.2)
 - ffmpeg
-- GPU zaroori nahi. Ho to apne aap use hota hai; na ho to skill pehle hi bata degi ki render slow hoga
+- A GPU is optional. If you have one it is used automatically; if not, the skill warns you first that rendering will be slow
 
-Blender aur ffmpeg apne aap dhoondhe jaate hain. Kisi alag jagah rakhe hon to `BLENDER_PATH` aur `FFMPEG_PATH` set karo.
+Blender and ffmpeg are found automatically. If yours are in an unusual place, set `BLENDER_PATH` and `FFMPEG_PATH`.
 
-## Pehle jaan lo
+## Good to know
 
-- **Yeh AI photo generator nahi hai.** Photo se hu-ba-hu 3D scan nahi nikalta. Claude look samajh kar cheez naye sire se banata hai.
-- **Samay lagta hai.** 30 second ki poori quality reel mein kaafi der lag sakti hai, bina GPU ke bahut zyada. Isliye pehle test photos aur chhota draft bante hain.
-- **Awaaz aur internet:** computer wali awaaz ke liye script ka text Microsoft ki online service ko jaata hai. Aapki apni recording aapke PC par hi rehti hai.
-- **Insaan ka asli chehra** is tareeke se achha nahi banta. Cheezein, jaanwar aur diagram sabse achhe bante hain.
-- **Kahan jaancha gaya:** Windows par, NVIDIA GPU ke saath. Mac aur Linux ka code hai, par wahan chala kar nahi dekha gaya.
+- **This is not an AI image generator.** It does not turn a photo into an exact 3D scan. Claude understands the look and builds the object from scratch.
+- **It takes time.** A full quality 30 second reel can take quite a while, and much longer without a GPU. That is why test photos and a small draft come first.
+- **Voice and internet:** for the computer voice, your script text is sent to Microsoft's online service. Your own recording stays on your computer.
+- **Realistic human faces** do not come out well this way. Objects, animals and diagrams work best.
+- **Where it was tested:** Windows with an NVIDIA GPU. There is code for Mac and Linux, but it has not been run there.
 
-## Folder
+## Folders
 
 ```
-SKILL.md       Claude ke liye poora tareeka aur galtiyon se bane rule
-references/    look kaise padhna hai, objects ki recipe
-blender/       objects, material, light aur camera ka code
-scripts/       reel.py: saare command
-templates/     naye project ka khaali dhaancha
-examples/      chalta hua namoona
-assets/        studio light aur demo photos
+SKILL.md       the full method for Claude, and rules learned from real mistakes
+references/    how to read a look, and recipes for objects
+blender/       code for objects, materials, light and camera
+scripts/       reel.py: all commands
+templates/     empty starting point for a new project
+examples/      a working sample
+assets/        studio light and demo pictures
 ```
 
 ## License
 
-MIT, dekho [LICENSE](LICENSE). Studio light ki file CC0 hai, dekho [assets/CREDITS.md](assets/CREDITS.md).
+MIT, see [LICENSE](LICENSE). The studio light file is CC0, see [assets/CREDITS.md](assets/CREDITS.md).

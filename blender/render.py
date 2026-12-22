@@ -1,9 +1,9 @@
-"""Blender ke andar chalta hai. Seedha mat chalao, scripts/reel.py ise bulata hai.
+"""Runs inside Blender. Do not run it directly, scripts/reel.py calls it.
 
---mode device   : render kis par hoga
---mode objects  : objects.py ki har cheez akeli, ek saade stage par (look milane ke liye)
---mode stills   : har shot ka ek photo
---mode anim     : frames. Bana hua frame chhod deta hai, isliye beech mein rok kar dobara chala sakte ho.
+--mode device   : what it will render on
+--mode objects  : every object in objects.py alone on a plain stage (to match the look)
+--mode stills   : one photo per shot
+--mode anim     : frames. Skips finished frames, so it can be stopped and resumed.
 """
 import argparse
 import json
@@ -41,8 +41,8 @@ def say(*x):
 
 
 def shoot(s, fp, tag):
-    """Poora ban jaye tabhi asli naam milta hai: aadhi likhi file kabhi nahi bachti.
-    Path hamesha absolute: relative path ko Blender drive ki jad mein likh deta hai."""
+    """A frame gets its real name only when complete, so no half-written file is ever left behind.
+    Always an absolute path: Blender writes relative paths to the root of the drive."""
     s.render.resolution_percentage, s.cycles.samples, s.cycles.seed = a.scale, a.samples, 7
     tmp = fp.with_name(f"_tmp_{tag}.png")
     s.render.filepath = str(tmp)
@@ -74,7 +74,7 @@ if a.mode == "objects":
             np.random.seed(7)
             made = make()
             bpy.context.view_layer.update()
-            # cheez ko frame mein bitha do, chahe kitni bhi badi ho
+            # fit the object in the frame, whatever its size
             dg = bpy.context.evaluated_depsgraph_get()
             pts = np.array([o.matrix_world @ kit.Vector(c) for o in bpy.context.scene.objects if o.type in ("MESH", "CURVE", "FONT") for c in o.evaluated_get(dg).bound_box])
             lo, hi = pts.min(0), pts.max(0)
@@ -84,7 +84,7 @@ if a.mode == "objects":
             kit.lights(c, r / 1.3)
             lens = kit.STYLE["camera"]["lens"]
             wide, tall = float(np.hypot(*(hi - lo)[:2])) / 2, float(hi[2] - lo[2]) / 2 + .2 * r
-            d = 1.12 * max(wide * lens / 10.125, tall * lens / 18)      # 9:16 mein sensor 20.25 x 36 mm
+            d = 1.12 * max(wide * lens / 10.125, tall * lens / 18)      # in 9:16 the sensor is 20.25 x 36 mm
             v = kit.Vector((.42, -1, .38)).normalized()
             kit.camera(kit.Vector(c) + v * d, c, focus=kit.Vector(c) + v * r * .5)
             shoot(s, out / f"{name}.png", name)
@@ -110,7 +110,7 @@ def build(n, t, move=None):
     kit.MOVE = move
     random.seed(7)
     np.random.seed(7)
-    shots.SHOTS[n](t, t * (FR[n][1] - FR[n][0]) / FPS)      # t = 0..1, doosra = second
+    shots.SHOTS[n](t, t * (FR[n][1] - FR[n][0]) / FPS)      # t = 0..1, the second argument is in seconds
     return s
 
 
@@ -129,13 +129,13 @@ if a.mode == "stills":
     sys.exit(1 if fails else 0)
 
 # ---------------------------------------------------------------- animation
-K = 6         # transition kitne frame ka
+K = 6         # transition length in frames
 PAN = {"left": (math.radians(19), 0, 0), "right": (math.radians(-19), 0, 0), "down": (0, math.radians(-31), 0), "up": (0, math.radians(31), 0),
        "in": (0, 0, .62), "out": (0, 0, -.42)}
 
 
 def cut_of(i):
-    """Shot order[i] se agle mein kaise jaate hain. 'hard' = seedha cut."""
+    """How shot order[i] moves into the next one. 'hard' = plain cut."""
     if not 0 <= i < len(order) - 1:
         return None
     c = plan[order[i]].get("cut", "left")
@@ -143,7 +143,7 @@ def cut_of(i):
 
 
 def pose(n, g):
-    """Shot n mein frame g par camera: halka tairna + tez transition."""
+    """The camera at frame g of shot n: gentle drift + fast transition."""
     f0, f1 = FR[n]
     i = order.index(n)
     u = (g - f0) / max(f1 - 1 - f0, 1)
@@ -159,7 +159,7 @@ def pose(n, g):
             w = min(x, 1.15) ** 2.6
             m["panx"] += sg * px * w
             m["pany"] += sg * py * w
-            # zoom-in ke baad naya shot bahut chauda khulta to scene ke kinare dikhte: isliye .6
+            # after a zoom-in the new shot would open too wide and show the edges of the scene, hence .6
             m["zoom"] *= math.exp(sg * z * w * (.6 if sg < 0 and z > 0 else 1))
     m["fast"] = x_out > .1 or x_in > .1
     return m
@@ -173,7 +173,7 @@ for n in want:
         if (g - f0) % a.step or not lo <= g <= hi or fp.exists():
             continue
         try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))      # doosra process yeh frame bana raha hai?
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))      # is another process already making this frame?
         except FileExistsError:
             continue
         try:

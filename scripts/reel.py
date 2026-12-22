@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""3D reel ka ek hi darwaza. Kram:
+"""One entry point for the whole reel. Order:
 
-  check                         Blender, ffmpeg, GPU, Python library
-  new FOLDER [--example]        naya project (--example: chalne wala namoona saath)
-  analyze                       01_reference ke photo/video ka look naapo
-  style [--frame F ...]         naapa hua rang/roshni style.json mein daalo (chune hue frame behtar)
-  objects [--only a,b]          har 3D object akela render (look milane ke liye)
-  compare REF RENDER            reference aur apna render saath-saath
-  voice                         script -> awaaz + shabdon ka time + timeline
-  align FILE                    user ki apni recording lagao
-  timeline                      shots.json badalne ke baad dobara
-  stills [--only 1,2]           har shot ka test photo + contact sheet
-  approve --words "..."         SIRF user ke haan kehne par
-  draft [--only 1,2]            halka video + jhatka-jaanch
-  render                        poora render (rok kar dobara chala sakte ho)
-  preview                       bina caption ka video
-  captions [--redo]             caption kahan toote
+  check                         Blender, ffmpeg, GPU, Python libraries
+  new FOLDER [--example]        new project (--example: include a working sample)
+  analyze                       measure the look of the photos/videos in 01_reference
+  style [--frame F ...]         write measured colours/light into style.json (hand-picked frames work best)
+  objects [--only a,b]          render each 3D object alone (to match the look)
+  compare REF RENDER            reference and your render side by side
+  voice                         script -> voice + word timings + timeline
+  align FILE                    use the user's own recording
+  timeline                      run again after changing shots.json
+  stills [--only 1,2]           one test photo per shot + contact sheet
+  approve --words "..."         ONLY after the user says yes
+  draft [--only 1,2]            light video + jerk check
+  render                        full render (can be stopped and resumed)
+  preview                       video without captions
+  captions [--redo]             where captions break
   final                         caption + sound + voice -> 07_final
 
-Project folder ke andar se chalao, ya --project FOLDER do."""
+Run it from inside the project folder, or pass --project FOLDER."""
 import argparse
 import datetime
 import hashlib
@@ -34,7 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
-for s in (sys.stdout, sys.stderr):          # Windows ka purana console Hindi par atak jata hai
+for s in (sys.stdout, sys.stderr):          # the old Windows console crashes on non-Latin text
     s.reconfigure(encoding="utf-8", errors="replace")
 
 import tools
@@ -46,7 +46,7 @@ DIRS = ["01_reference", "02_script", "03_voice", "04_scenes", "05_test_photos", 
 def project(a):
     P = Path(a.project or ".").resolve()
     if not (P / "project.json").exists():
-        sys.exit(f"{P.name} project folder nahi lagta (project.json nahi mila). Pehle: reel.py new FOLDER")
+        sys.exit(f"{P.name} does not look like a project folder (no project.json). First run: reel.py new FOLDER")
     return P
 
 
@@ -59,14 +59,14 @@ def cfg(P):
 def plan(P):
     x = json.loads((P / "04_scenes/shots.json").read_text("utf-8"))
     if not x:
-        sys.exit("04_scenes/shots.json khaali hai. Pehle shot plan likho.")
+        sys.exit("04_scenes/shots.json is empty. Write the shot plan first.")
     return x
 
 
 def tl(P):
     f = P / "04_scenes/timeline.json"
     if not f.exists():
-        sys.exit("timeline.json nahi hai. Pehle 'voice' chalao.")
+        sys.exit("timeline.json is missing. Run 'voice' first.")
     return json.loads(f.read_text("utf-8"))
 
 
@@ -74,16 +74,16 @@ def ids(a):
     return [int(x) for x in a.only.split(",")] if a.only else None
 
 
-# ---------------------------------------------------------------- blender chalana
+# ---------------------------------------------------------------- running blender
 def blender(P, mode, out, workers=1, tries=1, total=0, **kw):
-    """Blender ke process chalao, kaam ki line dikhao. Sab theek ho to True."""
+    """Run the Blender processes and show the useful lines. True if all went well."""
     args = ["--mode", mode, "--project", P, "--out", out]
     for k, v in kw.items():
         if v not in (None, ""):
             args += [f"--{k}", v]
     for t in range(tries):
         T0, seen, ok, lock = time.time(), [], [], threading.Lock()
-        for f in Path(out).glob("_lock_*") if Path(out).exists() else []:       # pichhli baar achanak ruka tha
+        for f in Path(out).glob("_lock_*") if Path(out).exists() else []:       # left over from a run that was cut off
             f.unlink()
 
         def go(w):
@@ -98,7 +98,7 @@ def blender(P, mode, out, workers=1, tries=1, total=0, **kw):
                         n = len(seen)
                         if n in (3, 10) or n % 25 == 0:
                             left = (time.time() - T0) / n * (total - n)
-                            print(f"  {n}/{total} frame, lagbhag {left / 60:.0f} min baaki", flush=True)
+                            print(f"  {n}/{total} frames, about {left / 60:.0f} min left", flush=True)
                 elif l == "DONE":
                     done = True
                 elif l.startswith("FAIL"):
@@ -112,17 +112,17 @@ def blender(P, mode, out, workers=1, tries=1, total=0, **kw):
                     tb = False
             p.wait()
             if not done:
-                print("Blender beech mein band ho gaya:\n  " + "\n  ".join(tail), flush=True)
+                print("Blender stopped before finishing:\n  " + "\n  ".join(tail), flush=True)
             ok.append((done, p.returncode == 0))
         th = [threading.Thread(target=go, args=(w,)) for w in range(workers)]
         [x.start() for x in th]
         [x.join() for x in th]
         if all(d and r for d, r in ok):
             return True
-        if any(d and not r for d, r in ok):        # code ki galti: dobara chalane se theek nahi hogi
+        if any(d and not r for d, r in ok):        # an error in the code: running again will not fix it
             return False
         if t + 1 < tries:
-            print("Dobara koshish, jahan ruka tha wahin se.")
+            print("Trying again from where it stopped.")
     return False
 
 
@@ -144,9 +144,9 @@ def c_check(a):
             miss.append(pip)
     if miss:
         ok = False
-        print(f"Python library baaki: {', '.join(miss)}\n  Alag venv banao, phir usi ke Python se:  python -m pip install -r \"<skill folder>/requirements.txt\"")
+        print(f"Missing Python libraries: {', '.join(miss)}\n  Create a separate venv, then with its Python run:  python -m pip install -r \"<skill folder>/requirements.txt\"")
     else:
-        print("Python library: sab hain")
+        print("Python libraries: all present")
     b = tools.find("blender")
     if not b:
         ok = False
@@ -156,7 +156,7 @@ def c_check(a):
         print("Blender", ".".join(map(str, v or ("?",))))
         if v and v[:2] < tools.MIN_BLENDER:
             ok = False
-            print("Purana hai, 4.2 ya naya chahiye.\n" + tools.how_to_install("blender").split("\n", 1)[1])
+            print("Too old, 4.2 or newer is needed.\n" + tools.how_to_install("blender").split("\n", 1)[1])
         else:
             device_note()
     f = tools.find("ffmpeg")
@@ -165,29 +165,29 @@ def c_check(a):
         print(tools.how_to_install("ffmpeg"))
     else:
         t = tools.run([f, "-hide_banner", "-filters"]).stdout
-        print("ffmpeg mila")
+        print("ffmpeg found")
         if " ass " not in t:
             ok = False
-            print("Is ffmpeg mein caption (libass) nahi hai. Full build install karo.\n" + tools.how_to_install("ffmpeg").split("\n", 1)[1])
+            print("This ffmpeg cannot draw captions (no libass). Install a full build.\n" + tools.how_to_install("ffmpeg").split("\n", 1)[1])
     font = tools.find_font("heavy")[0]
-    print("Font:", Path(font).name if font else "koi mota font nahi mila, Blender ka apna font lagega (REEL_FONT se apna .ttf de sakte ho)")
+    print("Font:", Path(font).name if font else "no heavy font found, Blender's built-in font will be used (set REEL_FONT to use your own .ttf)")
     r = tools.free_ram_gb()
     if r is not None and r < 3:
-        print(f"RAM sirf {r:.1f} GB khaali hai. Browser jaise bhaari program band karna behtar.")
-    print("Sab taiyar." if ok else "Upar ki kami theek karke 'check' dobara chalao.")
+        print(f"Only {r:.1f} GB of RAM is free. Better to close heavy programs such as the browser.")
+    print("All ready." if ok else "Fix the items above, then run 'check' again.")
     sys.exit(0 if ok else 1)
 
 
 def c_new(a):
     P = Path(a.folder).resolve()
     if P.exists() and any(P.iterdir()):
-        sys.exit("Folder khaali nahi hai. Naya naam do, taaki purana kaam na mite.")
+        sys.exit("That folder is not empty. Pick a new name so existing work is not overwritten.")
     for d in DIRS:
         (P / d).mkdir(parents=True, exist_ok=True)
     shutil.copytree(SKILL / "templates/blank", P, dirs_exist_ok=True)
     if a.example:
-        shutil.copytree(SKILL / "examples/barf", P, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.md", "demo*"))
-    print(f"Taiyar: {P}\nReference photo/video 01_reference mein daalo.")
+        shutil.copytree(SKILL / "examples/ice", P, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.md", "demo*"))
+    print(f"Ready: {P}\nPut the reference photo/video in 01_reference.")
 
 
 def c_analyze(a):
@@ -196,10 +196,10 @@ def c_analyze(a):
     out, st = look.analyze(P, a.every)
     for k, r in out.items():
         l = r["look"]
-        print(f"{k}: {r['kind']} {r['w']}x{r['h']}" + (f", {r['sec']}s, {len(r['cuts'])} cut, ausat shot {r['avg_shot']}s, tez move {r['fast_moves']:.0%}" if r["kind"] == "video" else ""))
-        print(f"   roshni {l['brightness']}, contrast {l['contrast']}, rang ki gehrai {l['saturation']}, chamak {l['highlights']}")
-    print("Style ka andaza:", json.dumps(st))
-    print("Ab 01_reference/analysis/*_sheet.png KHUD dekho. Shape aur material sirf dekh kar samajh aate hain. Look wale 1-4 achhe frame chuno: style --frame 01_reference/analysis/ref01/003.jpg ...")
+        print(f"{k}: {r['kind']} {r['w']}x{r['h']}" + (f", {r['sec']}s, {len(r['cuts'])} cuts, average shot {r['avg_shot']}s, fast moves {r['fast_moves']:.0%}" if r["kind"] == "video" else ""))
+        print(f"   brightness {l['brightness']}, contrast {l['contrast']}, saturation {l['saturation']}, highlights {l['highlights']}")
+    print("Style estimate:", json.dumps(st))
+    print("Now LOOK at 01_reference/analysis/*_sheet.png yourself. Shape and material can only be judged by eye. Pick 1-4 frames that show the look best: style --frame 01_reference/analysis/ref01/003.jpg ...")
 
 
 def c_style(a):
@@ -211,25 +211,25 @@ def c_style(a):
     elif f.exists():
         new = json.loads(f.read_text("utf-8"))["suggested_style"]
     else:
-        sys.exit("Pehle 'analyze' chalao, ya --frame FILE do.")
+        sys.exit("Run 'analyze' first, or pass --frame FILE.")
     st = json.loads((P / "style.json").read_text("utf-8"))
     for k, v in new.items():
         st.setdefault(k, {}).update(v)
     (P / "style.json").write_text(json.dumps(st, indent=2), "utf-8")
     print(json.dumps(new))
-    print("style.json bhar gaya. Ab ise aankh se jaancho: accent, floor aur light ka andaza aksar haath se sudharna padta hai.")
+    print("style.json is filled in. Now check it by eye: accent, floor and light usually need fixing by hand.")
 
 
 def c_objects(a):
     P = project(a)
-    print("Objects render ho rahe hain...")
+    print("Rendering objects...")
     ok = blender(P, "objects", P / "05_test_photos/objects", only=a.only, scale=a.scale or 60, samples=a.samples or 96)
     D = P / "05_test_photos/objects"
     fs = [f for f in sorted(D.glob("*.png")) if not f.name.startswith("_")]
     if fs:
         import look
         from PIL import Image
-        print("Dekho:", look.sheet([(Image.open(f), f.stem) for f in fs], P / "05_test_photos/objects_sheet.png", cols=min(5, len(fs))))
+        print("Look at:", look.sheet([(Image.open(f), f.stem) for f in fs], P / "05_test_photos/objects_sheet.png", cols=min(5, len(fs))))
     sys.exit(0 if ok else 1)
 
 
@@ -238,43 +238,43 @@ def c_compare(a):
     P = project(a)
     o = P / "05_test_photos" / f"compare_{Path(a.render).stem}.png"
     say = look.compare(a.ref, a.render, o)
-    print("Dekho:", o)
-    print("\n".join("- " + s for s in say) if say else "Naap mein look kareeb hai. Shape aur material ab aankh se milao.")
+    print("Look at:", o)
+    print("\n".join("- " + s for s in say) if say else "The measured look is close. Now match shape and material by eye.")
 
 
 def make_timeline(P):
-    """shots.json ka har shot kis shabd par shuru -> frame."""
+    """Which word each shot in shots.json starts on -> frame."""
     W, S = json.loads((P / "03_voice/words.json").read_text("utf-8")), plan(P)
     fps, st = W["fps"], []
     for i, s in enumerate(S):
         l = [w for w in W["words"] if w["line"] == s["line"]]
         k = s.get("word", 1) - 1
         if not 0 <= k < len(l):
-            sys.exit(f"Shot {s['id']}: line {s['line']} mein shabd {k + 1} nahi hai.")
+            sys.exit(f"Shot {s['id']}: line {s['line']} has no word {k + 1}.")
         st.append(0 if i == 0 else round((l[k]["start"] - .07) * fps))
     st.append(W["frames"])
     for s, x, y in zip(S, st, st[1:]):
         if y - x < 15:
-            sys.exit(f"Shot {s['id']} sirf {y - x} frame ka hai. Kram ya shuru ka shabd jaancho (kam se kam ~0.8 s rakho).")
+            sys.exit(f"Shot {s['id']} is only {y - x} frames long. Check the order or the starting word (keep it above ~0.8 s).")
     T = dict(fps=fps, frames=W["frames"], shots={str(s["id"]): [x, y] for s, x, y in zip(S, st, st[1:])})
     f = P / "04_scenes/timeline.json"
     if f.exists() and json.loads(f.read_text("utf-8")) != T and any((P / "06_renders/frames").glob("f_*.png")):
-        print("CHETAVNI: timeline badal gayi, par 06_renders/frames mein purane frame hain. Wo galat jagah padenge: us folder ka naam badlo ya hatao.")
+        print("WARNING: the timeline changed but 06_renders/frames still holds old frames. They would land in the wrong place: rename or remove that folder.")
     f.write_text(json.dumps(T, indent=1), "utf-8")
     for s in S:
         x, y = T["shots"][str(s["id"])]
         sec = (y - x) / fps
-        print(f"shot {s['id']:>2}: {x / fps:5.2f}-{y / fps:5.2f}s ({sec:.1f}s) {s.get('label', '')}" + ("   <- lamba hai: beech mein nayi cheez dikhao ya do shot karo" if sec > 4.5 else ""))
+        print(f"shot {s['id']:>2}: {x / fps:5.2f}-{y / fps:5.2f}s ({sec:.1f}s) {s.get('label', '')}" + ("   <- long: show something new midway, or split it into two shots" if sec > 4.5 else ""))
 
 
 def after_voice(P, r):
     (P / "02_script/captions.txt").unlink(missing_ok=True) if stale_captions(P) else None
-    print(f"Awaaz {r[0]:.2f}s, {r[1]} shabd ({r[1] / r[0]:.1f} shabd/s): 03_voice/voice_final.wav")
+    print(f"Voice {r[0]:.2f}s, {r[1]} words ({r[1] / r[0]:.1f} words/s): 03_voice/voice_final.wav")
     if json.loads((P / "04_scenes/shots.json").read_text("utf-8")):
         make_timeline(P)
     else:
-        print("Ab 04_scenes/shots.json mein shot plan likho, phir 'timeline' chalao.")
-    print("Main sun nahi sakta: user se voice_final.wav sunwa lo.")
+        print("Now write the shot plan in 04_scenes/shots.json, then run 'timeline'.")
+    print("Claude cannot hear audio: ask the user to listen to voice_final.wav.")
 
 
 def stale_captions(P):
@@ -306,7 +306,7 @@ def c_stills(a):
     ok = blender(P, "stills", P / "05_test_photos", only=a.only, scale=a.scale or 100, samples=a.samples or 128)
     if all((P / f"05_test_photos/shot_{int(s['id']):02d}.png").exists() for s in S):
         print("Contact sheet:", finish.stills_sheet(P, S, T))
-        print("Pehle har photo khud alag-alag dekho. Phir user ko dikhao aur haan ka intezaar karo.")
+        print("First open every photo yourself, one by one. Then show the user and wait for a yes.")
     sys.exit(0 if ok else 1)
 
 
@@ -315,7 +315,7 @@ def finger(P):
     for s in plan(P):
         f = P / f"05_test_photos/shot_{int(s['id']):02d}.png"
         if not f.exists():
-            sys.exit(f"{f.name} nahi hai. Pehle 'stills' chalao.")
+            sys.exit(f"{f.name} is missing. Run 'stills' first.")
         h.update(f.read_bytes())
     return h.hexdigest()[:16]
 
@@ -323,17 +323,17 @@ def finger(P):
 def c_approve(a):
     P = project(a)
     if len(a.words.strip()) < 2:
-        sys.exit("--words mein user ke apne shabd likho, jaise --words \"approve, aage badho\".")
+        sys.exit("Put the user's own words in --words, for example --words \"approved, go ahead\".")
     (P / "05_test_photos/approval.json").write_text(json.dumps(dict(stills=finger(P), user_said=a.words, at=datetime.datetime.now().isoformat(timespec="minutes")), ensure_ascii=False, indent=1), "utf-8")
-    print("Manzoori likh li. Ab 'draft' chala sakte ho.")
+    print("Approval saved. You can run 'draft' now.")
 
 
 def gate(P):
     f = P / "05_test_photos/approval.json"
     if not f.exists():
-        sys.exit("RUKO: test photos par user ki manzoori nahi hai. Contact sheet dikhao, haan milne par 'approve --words \"...\"' chalao.")
+        sys.exit("STOP: the user has not approved the test photos. Show the contact sheet, and after a yes run 'approve --words \"...\"'.")
     if json.loads(f.read_text("utf-8"))["stills"] != finger(P):
-        sys.exit("RUKO: manzoori ke baad test photos badal gaye. Naye photo user ko dobara dikhao.")
+        sys.exit("STOP: the test photos changed after approval. Show the new photos to the user again.")
 
 
 def frames_todo(P, D, step, only, T):
@@ -353,19 +353,19 @@ def c_draft(a):
     gate(P)
     T, D = tl(P), P / "06_renders/draft"
     D.mkdir(parents=True, exist_ok=True)
-    for s in plan(P):              # draft hamesha taaza: code badal chuka hota hai
+    for s in plan(P):              # always a fresh draft: the code has usually changed
         if not ids(a) or int(s["id"]) in ids(a):
             for g in range(*T["shots"][str(s["id"])]):
                 (D / f"f_{g:04d}.png").unlink(missing_ok=True)
     n = frames_todo(P, D, a.step, ids(a), T)
-    print(f"Draft: {n} chhote frame")
+    print(f"Draft: {n} small frames")
     device_note()
     ok = blender(P, "anim", D, workers(a), 2, n, only=a.only, step=a.step, scale=a.scale or 25, samples=a.samples or 16)
     if not ok:
         sys.exit(1)
     finish.motion(P, D, a.step, plan(P), T, ids(a))
     print("Draft video:", finish.video(P, D, P / "06_renders/draft.mp4", a.step, T))
-    print("Pattiyan (strip_XX.png) khud dekho. JHATKA/RUKA HUA wale shot theek karke sirf wahi dobara: draft --only N")
+    print("Look at the strips (strip_XX.png) yourself. Fix shots marked JERK or NEARLY STILL and redo only those: draft --only N")
 
 
 def c_render(a):
@@ -375,11 +375,11 @@ def c_render(a):
     T, D = tl(P), P / "06_renders/frames"
     D.mkdir(parents=True, exist_ok=True)
     n = frames_todo(P, D, 1, ids(a), T)
-    print(f"Poora render: {n} frame baaki (kul {T['frames']}). Ruk jaye to yahi command dobara.")
+    print(f"Full render: {n} frames left (of {T['frames']}). If it stops, run the same command again.")
     if not n:
         return
     device_note()
-    print("PC ko sone mat do (sleep band rakho).")
+    print("Keep the computer awake (turn sleep off).")
     ok = blender(P, "anim", D, workers(a), 4, n, only=a.only, frames=a.frames, scale=a.scale or 100, samples=a.samples or 64)
     if not ok:
         sys.exit(1)
@@ -399,7 +399,7 @@ def c_captions(a):
     W = json.loads((P / "03_voice/words.json").read_text("utf-8"))["words"]
     for l in finish.captions(P, cfg(P)["caption"], W, a.redo):
         print(" | ".join(l))
-    print("Badalna ho to 02_script/captions.txt mein '|' hilao.")
+    print("To change the breaks, move the '|' marks in 02_script/captions.txt.")
 
 
 def c_final(a):
@@ -412,7 +412,7 @@ def c_final(a):
         gate(P)
     out = finish.final(P, D, c, plan(P), tl(P), P / "07_final" / (name + ("_draft" if a.draft else "") + ".mp4"), step)
     print("Final:", out)
-    print("07_final/parts/captions_check.png khud dekho. Awaaz user se sunwao.")
+    print("Look at 07_final/parts/captions_check.png yourself. Ask the user to listen to the sound.")
 
 
 def main():
@@ -434,8 +434,8 @@ def main():
     p = add("new", c_new)
     p.add_argument("folder")
     p.add_argument("--example", action="store_true")
-    add("analyze", c_analyze).add_argument("--every", type=float, help="video ka har kitne second ka frame")
-    add("style", c_style).add_argument("--frame", nargs="+", help="reference ke sabse achhe 1-4 frame (behtar)")
+    add("analyze", c_analyze).add_argument("--every", type=float, help="take a frame every N seconds of video")
+    add("style", c_style).add_argument("--frame", nargs="+", help="the best 1-4 frames of the reference (recommended)")
     add("objects", c_objects, "render")
     p = add("compare", c_compare)
     p.add_argument("ref")
@@ -451,7 +451,7 @@ def main():
     add("render", c_render, "render").add_argument("--frames", default="")
     add("preview", c_preview)
     add("captions", c_captions).add_argument("--redo", action="store_true")
-    add("final", c_final).add_argument("--draft", action="store_true", help="draft frames par caption aur sound jaancho")
+    add("final", c_final).add_argument("--draft", action="store_true", help="check captions and sound on the draft frames")
     a = ap.parse_args()
     a.fn(a)
 

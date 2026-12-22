@@ -4,7 +4,7 @@ venv/
 .venv/
 .DS_Store
 Thumbs.db
-# apne project skill folder ke andar mat rakho; galti se rakhe to commit na hon
+# keep your own projects outside the skill folder; these lines stop accidental commits
 /projects/
 *.mp4
 *.mp3

@@ -1,4 +1,4 @@
-"""Blender, ffmpeg aur font dhoondhna. Sirf Python ki apni library, isliye Blender ke andar bhi chalta hai."""
+"""Finds Blender, ffmpeg and fonts. Standard library only, so it also runs inside Blender."""
 import glob
 import json
 import os
@@ -40,7 +40,7 @@ def _version_key(p):
 
 
 def _places(tool):
-    """Aam install folder, OS ke hisaab se. Naya version pehle."""
+    """Usual install folders for each OS. Newest version first."""
     home, out = str(Path.home()), []
     if tool == "blender":
         if OS == "Windows":
@@ -68,7 +68,7 @@ def _places(tool):
 
 
 def find(tool):
-    """Kram: environment variable, PATH, aam install folder. Na mile to None."""
+    """Order: environment variable, PATH, usual install folders. None if not found."""
     env = os.environ.get(INSTALL[tool]["env"])
     if env:
         env = env.strip('"')
@@ -76,7 +76,7 @@ def find(tool):
             env = os.path.join(env, tool + (".exe" if OS == "Windows" else ""))
         if os.path.isfile(env):
             return env
-        print(f"{INSTALL[tool]['env']} set hai, par wahan file nahi mili. Baaki jagah dhoondh raha hoon.")
+        print(f"{INSTALL[tool]['env']} is set, but there is no file there. Searching the other places.")
     p = shutil.which(tool)
     if p:
         return p
@@ -86,10 +86,10 @@ def find(tool):
 
 def how_to_install(tool):
     i = INSTALL[tool]
-    return (f"{tool} nahi mila. Install karne ka tareeka:\n"
-            f"  1. Terminal mein:  {i.get(OS, i['Linux'])}\n"
-            f"  2. ya website se:  {i['web']}\n"
-            f"Pehle se kisi alag folder mein hai? Environment variable {i['env']} mein uska poora path daal do.")
+    return (f"{tool} was not found. How to install it:\n"
+            f"  1. In a terminal:  {i.get(OS, i['Linux'])}\n"
+            f"  2. or from:        {i['web']}\n"
+            f"Already installed somewhere else? Put its full path in the environment variable {i['env']}.")
 
 
 def need(tool):
@@ -113,16 +113,16 @@ def blender_cmd(script, *args):
 
 
 def device():
-    """Blender se poochho ki render kis par chalega. {'type': 'OPTIX'|...|'CPU', 'names': [...]}"""
+    """Ask Blender what it will render on. {'type': 'OPTIX'|...|'CPU', 'names': [...]}"""
     r = run(blender_cmd(SKILL / "blender" / "render.py", "--mode", "device"))
     m = re.search(r"^DEVICE (.*)$", r.stdout, re.M)
     if not m:
-        sys.exit("Blender chala par device nahi bata paya:\n" + (r.stdout + r.stderr)[-1500:])
+        sys.exit("Blender ran but could not report a device:\n" + (r.stdout + r.stderr)[-1500:])
     return json.loads(m.group(1))
 
 
-SLOW = ("GPU nahi mila, isliye render CPU par hoga aur SLOW hoga (aam taur par GPU se kai guna).\n"
-        "User ko abhi batao. Samay bachane ke liye: --samples 32 rakho, video chhoti rakho, ya GPU wale PC par render karo.")
+SLOW = ("No GPU found, so rendering will use the CPU and will be SLOW (usually several times slower than a GPU).\n"
+        "Tell the user now. To save time: use --samples 32, keep the video short, or render on a computer with a GPU.")
 
 
 def free_ram_gb():
@@ -144,7 +144,7 @@ def free_ram_gb():
 
 
 # ---------------------------------------------------------------- font
-FONTS = {      # kaam: [(file, family)]
+FONTS = {      # use: [(file, family)]
     "Windows": {"heavy": [("seguibl.ttf", "Segoe UI Black"), ("ariblk.ttf", "Arial Black"), ("arialbd.ttf", "Arial")],
                 "bold": [("segoeuib.ttf", "Segoe UI"), ("arialbd.ttf", "Arial")]},
     "Darwin": {"heavy": [("Arial Black.ttf", "Arial Black"), ("Arial Bold.ttf", "Arial")],
@@ -155,7 +155,7 @@ FONTS = {      # kaam: [(file, family)]
 
 
 def find_font(kind="bold"):
-    """(file ka path, family naam). REEL_FONT se apna font. Na mile to (None, 'Sans')."""
+    """(font file path, family name). REEL_FONT overrides it. (None, 'Sans') if nothing is found."""
     own = os.environ.get("REEL_FONT")
     if own and os.path.isfile(own):
         return own, Path(own).stem

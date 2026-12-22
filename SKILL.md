@@ -1,190 +1,189 @@
 ---
 name: 3d-shorts-skill-aiwithfz
-description: Reference photo ya video ka 3D look (shape, material, light, camera, colours) samajh kar usi style mein naye 3D objects banata hai, aur chahein to unse poori vertical reel (script, voice, shot plan, test photos, preview, captions, sound, final MP4) taiyar karta hai. Asli 3D, code se, AI images nahi. Is skill ko tab use karo jab user kahe "is photo jaisa 3D object banao", "is video ka style copy karke mera topic banao", "3D short / reel / animation banao", "3D explainer", "isi look mein nayi cheez banao", ya English mein "make a 3D short", "match this 3D style", "recreate this look with my object", "3D Shorts/Reels/TikTok animation", chahe wo Blender ya skill ka naam na le. Sirf topic diya ho, bina reference ke, tab bhi use karo. AI image/video generators, 2D motion graphics ya sirf video editing ke liye nahi.
+description: Studies the 3D look (shape, material, light, camera, colours) of a reference photo or video, builds new 3D objects in that same style, and if wanted turns them into a complete vertical reel (script, voice, shot plan, test photos, preview, captions, sound, final MP4). Real 3D made with code, not AI images. Use this skill whenever the user asks to make a 3D object like the one in a photo, copy or match the 3D style of a video for their own topic, recreate a look with a different object, or make a 3D short, reel, TikTok, explainer or animation, in any language including Hindi and Hinglish, even if they never mention Blender or this skill. Also use it when only a topic is given and there is no reference. Not for AI image or video generators, 2D motion graphics, or plain video editing.
 ---
 
-# 3D look copy karo, naye objects banao, reel nikalo
+# Copy a 3D look, build new objects, make the reel
 
-Is skill ka asli kaam do cheezein hain: **reference ka look pakadna** aur **usi look mein nayi 3D cheezein banana**. Reel uske upar banti hai. Agar user ko sirf objects ya ek still chahiye, step 4 ke baad ruk jao.
+This skill really does two things: **capture the look of a reference** and **build new 3D objects in that look**. The reel is built on top of that. If the user only wants objects or a still, stop after step 4.
 
-User ki bhasha mein jawab do (Hinglish mein likhe to Hinglish). Takneeki shabd kam rakho.
+Reply in the user's language and keep technical words to a minimum. The program prints English messages; pass them on in the user's language.
 
-## Kaam ka dhaancha
+## How the work is organised
 
-Sab kuch ek command se: `python <skill>/scripts/reel.py COMMAND`. Is file mein ise `reel` likha hai. `<skill>` yahi folder hai. Project folder ke andar se chalao.
+Everything runs through one command: `python <skill>/scripts/reel.py COMMAND`. In this file it is written as `reel`. `<skill>` is this folder. Run it from inside the project folder.
 
-| Step | Command | Ruk kar poochhna hai? |
+| Step | Command | Stop and ask? |
 |---|---|---|
-| 1. Jaanch | `reel check` | kuch na mile ya GPU na ho to batao |
+| 1. Check | `reel check` | tell the user if something is missing or there is no GPU |
 | 2. Project | `reel new FOLDER` | |
-| 3. Look samajhna | `reel analyze`, `reel style --frame ...` | |
-| 4. Objects | `reel objects`, `reel compare REF RENDER` | look par raay lo |
-| 5. Script | | haan, script dikhao |
-| 6. Voice | `reel voice` ya `reel align FILE` | haan, sunwao |
-| 7. Shot plan | `reel timeline` | plan dikhao |
-| 8. Test photos | `reel stills` | **haan, yahan rukna zaroori hai** |
+| 3. Study the look | `reel analyze`, `reel style --frame ...` | |
+| 4. Objects | `reel objects`, `reel compare REF RENDER` | ask what they think of the look |
+| 5. Script | | yes, show the script |
+| 6. Voice | `reel voice` or `reel align FILE` | yes, let them listen |
+| 7. Shot plan | `reel timeline` | show the plan |
+| 8. Test photos | `reel stills` | **yes, stopping here is required** |
 | 9. Draft | `reel approve --words "..."`, `reel draft` | |
-| 10. Poora render | `reel render`, `reel preview` | samay pehle batao |
-| 11. Final | `reel captions`, `reel final` | haan, sunwao aur dikhao |
+| 10. Full render | `reel render`, `reel preview` | say how long it will take first |
+| 11. Final | `reel captions`, `reel final` | yes, let them watch and listen |
 
-## 1. Jaanch
+## 1. Check
 
-`reel check` Blender, ffmpeg, GPU, font aur Python library khud dhoondhta hai.
+`reel check` finds Blender, ffmpeg, the GPU, fonts and the Python libraries by itself.
 
-- **Kuch na mile:** jo install ka tareeka chhapa hai wahi user ko do. Khud install karne se pehle poochho.
-- **Python library na ho:** project ke andar venv banao (`python -m venv venv`), usme `requirements.txt` install karo, aur aage ke saare command usi venv ke Python se chalao. User ke system Python ko mat chhedo.
-- **GPU na mile:** user ko isi waqt saaf batao ki render slow hoga, kyunki baad mein ghanton ka intezaar achha surprise nahi hai. Phir `--samples 32` aur chhoti video ka sujhav do. GPU mile to script use khud laga leti hai.
+- **Something is missing:** give the user the install steps it prints. Ask before installing anything yourself.
+- **A Python library is missing:** create a venv inside the project (`python -m venv venv`), install `requirements.txt` into it, and run every later command with that venv's Python. Leave the user's system Python alone.
+- **No GPU:** tell the user right away that rendering will be slow, because hours of unexpected waiting later is a bad surprise. Then suggest `--samples 32` and a shorter video. If there is a GPU, the script uses it automatically.
 
 ## 2. Project
 
-`reel new FOLDER` 7 folder banata hai: `01_reference` se `07_final`, `project.json` aur `style.json`. Reference file ko `01_reference` mein copy karo.
+`reel new FOLDER` creates 7 folders, `01_reference` to `07_final`, plus `project.json` and `style.json`. Copy the reference file into `01_reference`.
 
-`reel new FOLDER --example` ek chalta hua 4-shot namoona deta hai. Code likhne ka tareeka samajhne ke liye `<skill>/examples/barf/04_scenes/` padho, par uski cheezein nayi reel mein mat uthao.
+`reel new FOLDER --example` gives a working 4-shot sample. Read `<skill>/examples/ice/04_scenes/` to see how the code is written, but do not reuse its objects in a new reel.
 
-## 3. Reference ka look samajhna
+## 3. Study the look of the reference
 
-`references/style-reading.md` padho, phir:
+Read `references/style-reading.md`, then:
 
-1. `reel analyze` chalao. Yeh sirf ginti wali cheezein naapta hai (rang, roshni, contrast, cut).
-2. `01_reference/analysis/*_sheet.png` **khud dekho**. Shape aur material kisi naap se nahi nikalte, sirf dekh kar samajh aate hain. Video mein 3-5 khaas frame alag se bade dekho.
-3. Look wale 1-4 frame chuno aur `reel style --frame F1 F2` chalao. Poori video ka ausat mata-maila rang deta hai, kyunki har scene ka background alag hota hai.
-4. Project mein `STYLE.md` likho: shape, material, light, camera, colours, motion. Har baat ke saath likho ki naapi hai ya dekh kar andaza hai.
-5. `style.json` haath se sudharo. Main rang, floor aur light ka andaza aksar adhoora hota hai.
+1. Run `reel analyze`. It only measures what can be counted (colour, brightness, contrast, cuts).
+2. **Look at `01_reference/analysis/*_sheet.png` yourself.** No measurement gives you shape or material; they can only be judged by eye. For a video, also open 3-5 key frames at full size.
+3. Pick 1-4 frames that show the look and run `reel style --frame F1 F2`. The average of a whole video gives a muddy colour, because every scene has its own background.
+4. Write `STYLE.md` in the project: shape, material, light, camera, colours, motion. For each point, note whether it was measured or estimated by eye.
+5. Correct `style.json` by hand. The estimates for main colour, floor and light are often incomplete.
 
-**Style copy karo, cheez nahi.** Look (rang ka mizaaj, chamak, light, lens, raftaar) lena theek hai. Reference ke character, logo, naam, likha hua text, watermark ya poora scene mat banao, chahe user kahe "bilkul same". Samjhao ki look same rahega, cheez apni hogi.
+**Copy the style, not the thing.** Taking the look (colour mood, shine, light, lens, pace) is fine. Do not recreate the reference's characters, logos, names, written text, watermarks or whole scenes, even if the user says "exactly the same". Explain that the look will match and the objects will be their own.
 
-**Reference nahi diya?** User se do-teen shabd mein mood poochho ya topic ke hisaab se ek look suggest karo, aur `style.json` khud bharo.
+**No reference?** Ask the user for a mood in two or three words, or suggest a look that suits the topic, and fill in `style.json` yourself.
 
-## 4. Objects banana
+## 4. Build the objects
 
-`references/object-recipes.md` mein har tarah ki cheez ka tareeka hai. Objects `04_scenes/objects.py` mein function ban kar aate hain.
+`references/object-recipes.md` has a method for every kind of object. Objects are functions in `04_scenes/objects.py`.
 
-1. Topic ki cheezein list karo. Har ek ko tod kar socho: yeh kin saade aakaar se bani hai?
-2. Reference ki **shape bhasha** lagao: kinare kitne gol, hisse kitne mote, detail kitni, sach se kitna alag.
-3. `reel objects` se har cheez akeli render karo, `reel compare REF RENDER` se saath rakho.
-4. Do sawaal poochho: bina naam bataye pehchaan mein aati hai? Reference ke bagal mein ek hi duniya ki lagti hai?
-5. Dono haan hone tak sudharo. Yahan 10 minute lagana baad ke ghante bachata hai, kyunki yahi cheez har shot mein aayegi.
+1. List the things the topic needs. Break each one down: which simple shapes is it made of?
+2. Apply the reference's **shape language**: how round the edges are, how thick the parts, how much detail, how far from real life.
+3. Render each object alone with `reel objects`, and put it next to the reference with `reel compare REF RENDER`.
+4. Ask two questions: can you tell what it is without being told? Next to the reference, does it belong to the same world?
+5. Keep improving until both answers are yes. Ten minutes here saves hours later, because the same object appears in shot after shot.
 
-Rang `"main"`, `"accent"` jaise palette ke naam se do, hex se nahi. Tab look badalne par sab saath badalta hai.
+Use palette names such as `"main"` and `"accent"` for colours, not hex codes. Then everything changes together when the look changes.
 
 ## 5. Script
 
-- 25-30 second = 75-85 Hindi shabd. Pehle 2 second mein hook, aakhir mein jawab ya mazedaar baat.
-- Fact ho to do bharosemand source se jaancho, aur jo shak wala ho use badha-chadha kar mat likho.
-- Do file, **har line mein barabar shabd**:
-  - `02_script/voice.txt`: bolne ke liye, Hindi ho to Devanagari (uchcharan sahi aata hai)
-  - `02_script/screen.txt`: wahi script Hinglish roman mein, screen ke liye
-- Doosri bhasha ho to dono file ek jaisi, aur `project.json` mein us bhasha ki voice.
+- 25-30 seconds is about 65-80 words in English and 75-85 in Hindi. Hook in the first 2 seconds, answer or fun twist at the end.
+- Check every fact in two reliable sources, and do not overstate anything uncertain.
+- `02_script/voice.txt` is the spoken text, one sentence per line, in the language's own script so that it is pronounced correctly (Devanagari for Hindi).
+- `02_script/screen.txt` is optional: the same text as shown on screen, for example romanised Hindi. **Every line must have the same number of words** as in `voice.txt`. Without this file the captions use `voice.txt`.
+- Set the voice for the language in `project.json`. The default is English (`en-US-AndrewNeural`); for Hindi use for example `hi-IN-MadhurNeural` with rate `+20%`. `python -m edge_tts --list-voices` lists them all.
 
 ## 6. Voice
 
-- `reel voice` edge-tts se awaaz banata hai. Script ka text Microsoft ki online service ko jaata hai; private script ho to pehle batao.
-- User ki apni recording: pehle `reel voice` (milane ka namoona banta hai), phir `reel align FILE`. Recording PC se bahar nahi jaati aur original file ko koi nahi badalta.
-- Tum awaaz sun nahi sakte. User se sunwao, aur "sun liya, theek hai" kabhi mat likho.
+- `reel voice` makes the voice with edge-tts. The script text goes to Microsoft's online service; say so first if the script is private.
+- The user's own recording: first `reel voice` (it makes the sample used for matching), then `reel align FILE`. The recording never leaves the computer and the original file is not changed.
+- You cannot hear audio. Ask the user to listen, and never write "I listened, it sounds fine".
 
 ## 7. Shot plan
 
-`04_scenes/shots.json` mein har shot:
+Each shot in `04_scenes/shots.json`:
 
 ```json
-{"id": 1, "line": 1, "word": 1, "label": "Barf giri", "cut": "in", "drift": [4, 1.05, 0.97], "still": 0.6}
+{"id": 1, "line": 1, "word": 1, "label": "Ice drops", "cut": "in", "drift": [4, 1.05, 0.97], "still": 0.6}
 ```
 
-- `line` / `word`: script ke kis shabd par shot shuru hota hai. Cheez usi waqt dikhe jab uska naam bola jaye.
-- `cut`: agle shot mein kaise jaana hai: `left right up down in out` (tez camera move) ya `hard`.
-- `drift`: camera kitne degree ghoomega, kitni doori se shuru, kitni par khatam.
-- `still`: test photo shot ke kis pal ki ho (0..1). Woh pal chuno jab asli baat dikh rahi ho.
+- `line` / `word`: the word of the script on which the shot starts. Show a thing at the moment its name is spoken.
+- `cut`: how to move to the next shot: `left right up down in out` (fast camera move) or `hard`.
+- `drift`: how many degrees the camera orbits, starting distance, ending distance.
+- `still`: which moment of the shot the test photo shows (0..1). Pick the moment where the point is visible.
 
-30 second mein 9-12 shot. Har ~2 second mein nayi cheez. **Har shot mein cheez khud hile**; sirf camera zoom chalne se photo jaisa lagta hai.
+Plan 9-12 shots for 30 seconds, with something new every ~2 seconds. **Something in every shot must move by itself**; with only a camera zoom it looks like a photo.
 
-Shots `04_scenes/shots.py` mein `shot_01(t, s)` function hain (`t` = 0..1, `s` = second). Har function us pal ka poora scene naye sire se banata hai, isliye koi bhi frame akela render ho sakta hai.
+Shots are functions `shot_01(t, s)` in `04_scenes/shots.py` (`t` = 0..1, `s` = seconds). Each function builds the whole scene for that moment from scratch, so any frame can be rendered alone.
 
-## 8. Test photos aur approval
+## 8. Test photos and approval
 
-1. `reel stills`, phir **har photo alag-alag khud kholo**. Contact sheet mein kati hui cheez, ulta munh ya galat akshar chhup jaate hain.
-2. Galti theek karo, wahi shot dobara (`--only 4`).
-3. Contact sheet user ko dikhao, har shot ki ek line ke saath, aur poochho.
-4. **Ruk jao.** User ke saaf haan ke baad hi `reel approve --words "user ke apne shabd"`.
+1. Run `reel stills`, then **open every photo yourself, one by one**. Cut-off objects, things facing the wrong way and wrong letters are easy to miss on a contact sheet.
+2. Fix mistakes and redo just that shot (`--only 4`).
+3. Show the user the contact sheet with one line about each shot, and ask.
+4. **Stop.** Only after a clear yes from the user, run `reel approve --words "the user's own words"`.
 
-`draft` aur `render` bina approval ke chalte hi nahi, aur photo badalne par approval khatam ho jata hai. Apni taraf se approve mat karo: render mein ghante lagte hain, aur galat look par wo sab bekaar jaata hai.
+`draft` and `render` do not run without approval, and approval expires when a photo changes. Never approve on your own: rendering takes hours, and with the wrong look all of it is wasted.
 
 ## 9. Draft
 
-`reel draft` chhota, har doosre frame wala video banata hai aur har shot ka jhatka naapta hai. `06_renders/draft/strip_XX.png` khud dekho.
+`reel draft` makes a small video from every second frame and measures each shot for jumps. Look at `06_renders/draft/strip_XX.png` yourself.
 
-- **JHATKA**: ya to code mein kaanp hai, ya jaan-boojh kar tez pal (text ka pop, takkar). Patti dekh kar faisla karo.
-- **LAGBHAG RUKA HUA**: us shot mein kuch hilao.
-- Sirf wahi shot dobara: `reel draft --only 3`
-- `reel final --draft`: poore render se pehle caption aur sound bhi jaanch lo.
+- **JERK**: either the code jitters, or it is a fast moment on purpose (text popping in, an impact). Look at the strip and decide.
+- **NEARLY STILL**: make something in that shot move.
+- Redo a single shot: `reel draft --only 3`
+- `reel final --draft`: check captions and sound before the full render.
 
-## 10. Poora render
+## 10. Full render
 
-- Shuru karne se pehle samay batao. `reel render` 3 aur 10 frame ke baad bacha hua samay chhapta hai. Andaza lagana ho to `reel render --frames 0-10` pehle.
-- Background mein chalao, PC ko sone se roko, aur beech-beech mein haal batao.
-- Ruk jaye to wahi command dobara: bane hue frame chhod kar aage badhta hai.
-- Ek hi shot badla ho to `06_renders/frames` mein sirf us shot ke frame hatao aur dobara chalao.
+- Say how long it will take before starting. `reel render` prints the time left after 3 and 10 frames. To estimate first, run `reel render --frames 0-10`.
+- Run it in the background, keep the computer awake, and give updates now and then.
+- If it stops, run the same command again: it skips finished frames and continues.
+- If only one shot changed, delete just that shot's frames in `06_renders/frames` and run it again.
 
 ## 11. Final
 
-- `reel captions` dikhata hai caption kahan toote. `02_script/captions.txt` mein sirf `|` hilao.
-- `04_scenes/sfx.json` mein sound effects likho (list `scripts/sound.py` ke upar hai). Jo screen par hota hai uski awaaz do; har cheez par awaaz shor lagta hai.
-- `reel final` ke baad `07_final/parts/captions_check.png` dekho, phir user se poori video sunwao.
-- Upload ya publish user ka kaam hai. Khud mat karo.
+- `reel captions` shows where the captions break. In `02_script/captions.txt`, move only the `|` marks.
+- Write sound effects in `04_scenes/sfx.json` (the list is at the top of `scripts/sound.py`). Give a sound to what happens on screen; a sound on everything becomes noise.
+- After `reel final`, look at `07_final/parts/captions_check.png`, then ask the user to watch the whole video with sound.
+- Uploading or publishing is the user's job. Do not do it yourself.
 
-## Galtiyan jo ho chuki hain, aur unka rule
+## Mistakes already made, and the rule for each
 
-Yeh sab asli project mein hui thi. Kai rule kit mein pehle se lage hain; code badalte waqt inhe mat todna.
+All of these happened in real projects. Many rules are already built into the kit; do not break them when changing the code.
 
-### Dikhne wali
+### In the picture
 
-| Galti | Rule |
+| Mistake | Rule |
 |---|---|
-| Liquid kaala pad gaya | `juice()` lo: thoda emission aur sss, taaki andhere mein bhi rang dikhe |
-| Gilaas kaala ho gaya | patle kaanch par `thin_glass()`. `glass()` thos cheez (barf, heera) ke liye |
-| Rangeen background par paani mata-maila | `glass(..., glow=.2)` |
-| Bulbulon ke kaale ghere, do bulbule aankhon jaise lage | `bubble_mat()`, aur subject ke saamne do barabar gol cheezein mat rakho |
-| Table ke peeche horizon ki lakeer | `floor()` door jaakar background mein ghul jaata hai |
-| Chamakte farsh par safed dhabba | `lights()` ki neechi light reflection mein band hai |
-| Khokhli cheez ka munh ulti taraf | `facing(direction)` |
-| Pipe ya deewar ka kata sira frame mein | raasta aur `Field` frame ke bahar tak badhao |
-| Text kinare par kata | `text3d` chhota rakho; frame mein dono taraf 8% jagah chhodo |
-| Devanagari 3D text mein seam | screen par Hinglish roman hi rakho; 3D text remesh hota hai |
-| Ek hi cheez se scene khaali | background saaf, par subject frame ka 50-70% bhare |
+| Liquid turned black | use `juice()`: a little emission and sss keep the colour visible in the dark |
+| A drinking glass turned black | use `thin_glass()` for thin glass. `glass()` is for solid things (ice, diamond) |
+| Water looked muddy on a coloured background | `glass(..., glow=.2)` |
+| Bubbles had dark rings, and two of them looked like eyes | `bubble_mat()`, and never put two equal round things in front of the subject |
+| A horizon line behind the table | `floor()` fades into the background far away |
+| A white blob on a shiny floor | the low light in `lights()` is hidden from reflections |
+| The mouth of a hollow object faced the wrong way | `facing(direction)` |
+| The cut end of a pipe or wall was in frame | extend the path and the `Field` past the frame |
+| Text was cut off at the edge | keep `text3d` small; leave 8% free on both sides of the frame |
+| Seams in 3D text in joined scripts such as Devanagari | use roman letters on screen; `text3d` remeshes the letters |
+| The scene felt empty with a single object | keep the background clean, but let the subject fill 50-70% of the frame |
 
-### Hilne wali
+### In motion
 
-| Galti | Rule |
+| Mistake | Rule |
 |---|---|
-| Goliyan har frame mein nayi jagah kaanpi | `simulate()` ek baar chalao, `@lru_cache` mein rakho, `at_frame()` se padho |
-| Cheez ruk-ruk kar sarki | `smooth_track()` |
-| Raaste par chalte hue jhatke | index ya `searchsorted` se nahi, `on_path()` se (beech ka maan nikalta hai) |
-| Random har frame badla | har jagah `np.random.default_rng(FIXED)` |
-| Text ka size badalne par akshar kaanpe | poore size par banao, object ka `scale` badlo, kabhi 0 nahi: `pop()` |
-| Teer ek frame mein achanak aaya | `arrow(grow=0.05..1)` |
-| Pehla second ruka hua tha | pehle frame se hi action beech mein ho |
-| Aakhri second mara hua tha | ant tak halki dhadkan, lehar ya ghoomna |
-| Subject frame se bahar behta gaya | camera ka target subject ke saath chalao |
-| Cheezein ek doosre mein ghusi | tez pal ke frame patti mein dekho, y (gehrai) alag karo |
-| Zoom-in ke baad scene ke kinare dikhe | transition kit sambhalta hai; background bada rakho |
+| Balls jittered because they were packed again on every frame | run `simulate()` once, keep it in `@lru_cache`, read it with `at_frame()` |
+| Things slid in a stop-and-go way | `smooth_track()` |
+| Jerks while moving along a path | use `on_path()` (it interpolates), not an index or `searchsorted` |
+| Random values changed on every frame | `np.random.default_rng(FIXED)` everywhere |
+| Letters jittered when the text size changed | build at full size, change the object's `scale`, never exactly 0: `pop()` |
+| An arrow appeared in a single frame | `arrow(grow=0.05..1)` |
+| Nothing moved in the first second | start in the middle of the action from the first frame |
+| The last second was dead | keep a faint pulse, wave or turn until the end |
+| The subject drifted out of frame | move the camera target with the subject |
+| Objects passed through each other | check the fast moments on the strip, and separate them in y (depth) |
+| Edges of the scene showed after a zoom-in | the kit handles the transition; keep the background large |
 
-### Kaam ke tareeke wali
+### In the way of working
 
-| Galti | Rule |
+| Mistake | Rule |
 |---|---|
-| Blender ne render drive ki jad mein likh diya | Blender ko hamesha absolute path |
-| Hindi chhapne par program ruka | UTF-8 output; apni nayi script mein bhi rakho |
-| Do Blender se zyada chalane par RAM bhari | RAM dekh kar 1-2, `--workers` se badlo |
-| Aadha likha frame poora maana gaya | pehle temp naam, poora hone par asli naam |
-| Code badla par purane frame bache rahe | badle hue shot ke frame hatao, warna do version mil jaate hain |
-| User ki awaaz ki speed badalne ka mann | sirf khamoshi kaato, speed kabhi nahi |
-| Line ka pehla shabd der se shuru dikha | line ki seema asli khamoshi par bithao (`align` karta hai) |
-| Sound effect dab gaye ya voice par chadh gaye | voice se ~15 dB neeche, bolte waqt aur 4.5 dB kam; `project.json` ka `sfx_gain` |
-| Final bahut tez ya dheemi awaaz | naap kar -11 LUFS (`final` karta hai) |
-| Render ka samay pehle nahi bataya | shuru mein hi batao, aur draft se pehle galtiyan pakdo |
-| "Sab theek hai" bina dekhe | har still, patti aur caption sheet khud kholo; jo nahi jaancha wo saaf likho |
+| Blender wrote renders to the root of the drive | always give Blender absolute paths |
+| The program crashed when printing Hindi | UTF-8 output; do the same in any new script |
+| Too many Blender processes filled the RAM | 1-2 depending on RAM, change with `--workers` |
+| A half-written frame was taken as finished | write to a temporary name first, rename when complete |
+| The code changed but old frames stayed | delete the frames of changed shots, otherwise two versions get mixed |
+| Tempted to change the speed of the user's voice | only trim silences, never the speed |
+| The first word of a line showed up late | snap line borders to real silences (`align` does this) |
+| Sound effects were too quiet, or covered the voice | ~15 dB below the voice, and 4.5 dB lower while it speaks; `sfx_gain` in `project.json` |
+| The final was too loud or too quiet | measure it and set it to -11 LUFS (`final` does this) |
+| Nobody was told how long the render would take | say it at the start, and catch mistakes in the draft |
+| "All good" without looking | open every still, strip and caption sheet yourself; say plainly what was not checked |
 
-## Aur padho
+## Read more
 
-- `references/style-reading.md`: reference ko kaise padhna hai aur `style.json` ka har number (step 3)
-- `references/object-recipes.md`: kis cheez ke liye kaunsa tool, code ke saath (step 4 aur 7)
-- `examples/barf/`: poora chalta hua namoona
+- `references/style-reading.md`: how to read a reference, and every number in `style.json` (step 3)
+- `references/object-recipes.md`: which tool for which object, with code (steps 4 and 7)
+- `examples/ice/`: a complete working sample

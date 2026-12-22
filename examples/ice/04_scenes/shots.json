@@ -1,0 +1,6 @@
+[
+  {"id": 1, "line": 1, "word": 1, "label": "Ice drops and floats", "cut": "in", "drift": [4, 1.05, 0.97], "still": 0.62},
+  {"id": 2, "line": 2, "word": 1, "label": "Molecules move apart", "cut": "left", "drift": [-6, 1.06, 0.97], "still": 0.85},
+  {"id": 3, "line": 2, "word": 8, "label": "Ice is lighter", "cut": "down", "drift": [4, 1.04, 0.97], "still": 0.7},
+  {"id": 4, "line": 3, "word": 1, "label": "Under the frozen lake", "cut": "hard", "drift": [5, 1.05, 0.94], "still": 0.5}
+]
