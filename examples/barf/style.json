@@ -1,0 +1,6 @@
+{
+  "background": {"glow": "#FFF6E8", "mid": "#FFC9A0", "edge": "#F58A5B", "center": [0.5, 0.58], "size": 0.62},
+  "palette": {"main": "#FF6B35", "second": "#2FA8E8", "accent": "#FFD23F", "light": "#FFFFFF", "dark": "#23395B", "ice": "#DDF4FF"},
+  "material": {"roughness": 0.22, "coat": 0.8, "sss": 0.08},
+  "floor": {"kind": "smooth", "color_a": "#F7A578", "color_b": "#FBB78E", "roughness": 0.4}
+}

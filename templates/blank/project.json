@@ -1,0 +1,13 @@
+{
+  "title": "Mera reel",
+  "fps": 30,
+  "voice": "hi-IN-MadhurNeural",
+  "rate": "+20%",
+  "gap_hook": 0.12,
+  "gap_line": 0.28,
+  "gap_in": 0.18,
+  "tail": 0.55,
+  "loudness": -11,
+  "sfx_gain": 3.5,
+  "caption": {"y": 0.78, "size": 104, "color": "#FFFFFF", "max_chars": 18, "max_words": 4}
+}

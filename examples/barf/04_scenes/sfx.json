@@ -1,0 +1,9 @@
+[
+  {"sound": "splash", "shot": 1, "sec": 0.42, "db": -11},
+  {"sound": "bubbles", "shot": 1, "sec": 0.7, "db": -23},
+  {"sound": "crinkle", "shot": 2, "sec": 0.9, "db": -22, "args": {"d": 0.9}},
+  {"sound": "ding", "shot": 2, "sec": 1.7, "db": -18},
+  {"sound": "thump", "shot": 3, "sec": 0.55, "db": -13},
+  {"sound": "pop", "shot": 3, "sec": 0.7, "db": -14, "args": {"f": 600}},
+  {"sound": "bubbles", "shot": 4, "sec": 0.3, "db": -24, "args": {"d": 2.5, "n": 26}}
+]

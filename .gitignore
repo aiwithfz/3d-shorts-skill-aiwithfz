@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+.DS_Store
+Thumbs.db
+# apne project skill folder ke andar mat rakho; galti se rakhe to commit na hon
+/projects/
+*.mp4
+*.mp3
+*.wav
+*.blend

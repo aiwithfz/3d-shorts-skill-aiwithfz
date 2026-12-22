@@ -1,0 +1,9 @@
+{
+  "background": {"glow": "#F7F8FA", "mid": "#C9D3DE", "edge": "#8FA1B3", "center": [0.5, 0.58], "size": 0.62},
+  "palette": {"main": "#FF7A3C", "second": "#2F6FED", "accent": "#FFC93C", "light": "#F6F3EC", "dark": "#2B2F3A", "arrow": "#35E06A"},
+  "material": {"roughness": 0.25, "coat": 0.6, "sss": 0.05},
+  "light": {"key": 260, "rim": 320, "fill": 60, "key_side": "left", "key_size": 3.2, "key_color": "#FFF4E6", "rim_color": "#DDEBFF", "fill_color": "#DDE6F2", "hdri": 0.75},
+  "camera": {"lens": 50, "fstop": 2.8},
+  "floor": {"kind": "smooth", "color_a": "#A9B7C6", "color_b": "#BCC8D4", "roughness": 0.35},
+  "render": {"view": "Khronos PBR Neutral", "exposure": 0}
+}
