@@ -15,8 +15,9 @@ Everything runs through one command: `python <skill>/scripts/reel.py COMMAND`. I
 
 | Step | Command | Stop and ask? |
 |---|---|---|
+| 0. Questions | | **yes, ask once and wait for the answers** |
 | 1. Check | `reel check` | tell the user if something is missing or there is no GPU |
-| 2. Project | `reel new FOLDER` | |
+| 2. Project | `reel new FOLDER --seconds N --voice NAME` | |
 | 3. Study the look | `reel analyze`, `reel style --frame ...` | |
 | 4. Objects | `reel objects`, `reel compare REF RENDER` | ask what they think of the look |
 | 5. Script | | yes, show the script |
@@ -26,6 +27,28 @@ Everything runs through one command: `python <skill>/scripts/reel.py COMMAND`. I
 | 9. Draft | `reel approve --words "..."`, `reel draft` | |
 | 10. Full render | `reel render`, `reel preview` | say how long it will take first |
 | 11. Final | `reel captions`, `reel final` | yes, let them watch and listen |
+
+## 0. Ask first
+
+For a reel, send these questions in **one** message before any other step, then stop and wait. Skip what the user has already told you. If they only want objects or a still, ask only 1 and 5.
+
+1. **Topic:** what is the reel about? If they have none, suggest three.
+2. **Length:** 15, 30 or 45 seconds? Recommend 30. Longer means more render time.
+3. **Language:** Hindi, English or another one? For Hindi and other languages with their own script, also ask how the captions should look: own script or roman letters.
+4. **Voice:** male, female, or their own recording?
+5. **Look:** a reference photo or video, or a mood in two or three words?
+
+| Language | Male | Female |
+|---|---|---|
+| Hindi / Hinglish | `hi-IN-MadhurNeural` | `hi-IN-SwaraNeural` |
+| English (US) | `en-US-AndrewNeural` | `en-US-AvaNeural` |
+| English (India) | `en-IN-PrabhatNeural` | `en-IN-NeerjaNeural` |
+
+Any other language: `python -m edge_tts --list-voices`.
+
+If the user says "you decide", use 30 seconds, a male voice in the language they write in, and a look that suits the topic. Repeat the choices back in one line, with the language first so that a wrong guess is noticed before the script is written, then go on to step 1 without asking again.
+
+These answers are not an approval of anything later. The script, the voice and the test photos each still need their own yes.
 
 ## 1. Check
 
@@ -37,7 +60,7 @@ Everything runs through one command: `python <skill>/scripts/reel.py COMMAND`. I
 
 ## 2. Project
 
-`reel new FOLDER` creates 7 folders, `01_reference` to `07_final`, plus `project.json` and `style.json`. Copy the reference file into `01_reference`.
+`reel new FOLDER --title "..." --seconds 30 --voice hi-IN-MadhurNeural --rate +20%` creates 7 folders, `01_reference` to `07_final`, plus `project.json` (with the answers from step 0) and `style.json`. Copy the reference file into `01_reference`.
 
 `reel new FOLDER --example` gives a working 4-shot sample. Read `<skill>/examples/ice/04_scenes/` to see how the code is written, but do not reuse its objects in a new reel.
 
@@ -69,7 +92,7 @@ Use palette names such as `"main"` and `"accent"` for colours, not hex codes. Th
 
 ## 5. Script
 
-- 25-30 seconds is about 65-80 words in English and 75-85 in Hindi. Hook in the first 2 seconds, answer or fun twist at the end.
+- 30 seconds is about 65-80 words in English and 75-85 in Hindi; for 15 seconds use half, for 45 seconds one and a half times as many. `reel voice` says if the result is too long or too short for the chosen length: then change the script, not the speed. Hook in the first 2 seconds, answer or fun twist at the end.
 - Check every fact in two reliable sources, and do not overstate anything uncertain.
 - `02_script/voice.txt` is the spoken text, one sentence per line, in the language's own script so that it is pronounced correctly (Devanagari for Hindi).
 - `02_script/screen.txt` is optional: the same text as shown on screen, for example romanised Hindi. **Every line must have the same number of words** as in `voice.txt`. Without this file the captions use `voice.txt`.
@@ -79,7 +102,7 @@ Use palette names such as `"main"` and `"accent"` for colours, not hex codes. Th
 
 - `reel voice` makes the voice with edge-tts. The script text goes to Microsoft's online service; say so first if the script is private.
 - The user's own recording: first `reel voice` (it makes the sample used for matching), then `reel align FILE`. The recording never leaves the computer and the original file is not changed.
-- You cannot hear audio. Ask the user to listen, and never write "I listened, it sounds fine".
+- Unless you can really play audio, you cannot hear it. Ask the user to listen, and never write "I listened, it sounds fine".
 
 ## 7. Shot plan
 
@@ -94,7 +117,7 @@ Each shot in `04_scenes/shots.json`:
 - `drift`: how many degrees the camera orbits, starting distance, ending distance.
 - `still`: which moment of the shot the test photo shows (0..1). Pick the moment where the point is visible.
 
-Plan 9-12 shots for 30 seconds, with something new every ~2 seconds. **Something in every shot must move by itself**; with only a camera zoom it looks like a photo.
+Plan 9-12 shots for 30 seconds (5-6 for 15, 14-17 for 45), with something new every ~2 seconds. **Something in every shot must move by itself**; with only a camera zoom it looks like a photo.
 
 Shots are functions `shot_01(t, s)` in `04_scenes/shots.py` (`t` = 0..1, `s` = seconds). Each function builds the whole scene for that moment from scratch, so any frame can be rendered alone.
 
@@ -105,7 +128,7 @@ Shots are functions `shot_01(t, s)` in `04_scenes/shots.py` (`t` = 0..1, `s` = s
 3. Show the user the contact sheet with one line about each shot, and ask.
 4. **Stop.** Only after a clear yes from the user, run `reel approve --words "the user's own words"`.
 
-`draft` and `render` do not run without approval, and approval expires when a photo changes. Never approve on your own: rendering takes hours, and with the wrong look all of it is wasted.
+`draft` and `render` do not run without approval, and approval expires when a photo changes. Never approve on your own, also not when the agent runs in an automatic mode or the user said "do everything" at the start: rendering takes hours, and with the wrong look all of it is wasted.
 
 ## 9. Draft
 

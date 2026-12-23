@@ -3,6 +3,7 @@
 
   check                         Blender, ffmpeg, GPU, Python libraries
   new FOLDER [--example]        new project (--example: include a working sample)
+      [--title T --seconds N --voice NAME --rate +20%]   the user's answers, saved in project.json
   analyze                       measure the look of the photos/videos in 01_reference
   style [--frame F ...]         write measured colours/light into style.json (hand-picked frames work best)
   objects [--only a,b]          render each 3D object alone (to match the look)
@@ -187,6 +188,12 @@ def c_new(a):
     shutil.copytree(SKILL / "templates/blank", P, dirs_exist_ok=True)
     if a.example:
         shutil.copytree(SKILL / "examples/ice", P, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.md", "demo*"))
+    f = P / "project.json"
+    c = json.loads(f.read_text("utf-8"))
+    c.update({k: getattr(a, k) for k in ("title", "seconds", "voice", "rate") if getattr(a, k) is not None})
+    f.write_text(json.dumps(c, ensure_ascii=False, indent=2), "utf-8")
+    if not a.example:
+        print(f"Length {c['seconds']} s, voice {c['voice']} ({c['rate']})")
     print(f"Ready: {P}\nPut the reference photo/video in 01_reference.")
 
 
@@ -270,11 +277,14 @@ def make_timeline(P):
 def after_voice(P, r):
     (P / "02_script/captions.txt").unlink(missing_ok=True) if stale_captions(P) else None
     print(f"Voice {r[0]:.2f}s, {r[1]} words ({r[1] / r[0]:.1f} words/s): 03_voice/voice_final.wav")
+    want = json.loads((P / "project.json").read_text("utf-8")).get("seconds")
+    if want and abs(r[0] - want) > .15 * want:
+        print(f"The user asked for {want} s. This is too {'long' if r[0] > want else 'short'}: aim for about {round(r[1] * want / r[0])} words, then run 'voice' again.")
     if json.loads((P / "04_scenes/shots.json").read_text("utf-8")):
         make_timeline(P)
     else:
         print("Now write the shot plan in 04_scenes/shots.json, then run 'timeline'.")
-    print("Claude cannot hear audio: ask the user to listen to voice_final.wav.")
+    print("Ask the user to listen to voice_final.wav.")
 
 
 def stale_captions(P):
@@ -434,6 +444,10 @@ def main():
     p = add("new", c_new)
     p.add_argument("folder")
     p.add_argument("--example", action="store_true")
+    p.add_argument("--title")
+    p.add_argument("--seconds", type=int, help="length the user asked for")
+    p.add_argument("--voice", help="edge-tts voice name")
+    p.add_argument("--rate", help="speaking speed, for example --rate=+20%%")
     add("analyze", c_analyze).add_argument("--every", type=float, help="take a frame every N seconds of video")
     add("style", c_style).add_argument("--frame", nargs="+", help="the best 1-4 frames of the reference (recommended)")
     add("objects", c_objects, "render")
