@@ -4,6 +4,8 @@
 
 This is a skill for Claude Code. Claude studies a reference, works out how its 3D style is made, and then builds new objects in that style with code. If you want, it turns those objects into a complete vertical reel: script, voice, shot plan, test photos, preview, captions, sound and the final MP4.
 
+▶️ **Watch the full video (Hindi):** [Claude Opus 5.6 - I Made My Zack D Films Style 3D Animation Videos (FREE Skill)](https://youtu.be/yprMg8wnyYM)
+
 ![The same three objects in three different looks](assets/demo-styles.jpg)
 
 *The code for the fish, the molecule and the scales is the same in every row. Only the look has changed.*
